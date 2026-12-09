@@ -414,7 +414,8 @@ async function renderShare() {
   $('share-url').value = url;
   $('present-url').textContent = url.replace(/^https?:\/\//, '');
   try {
-    const png = await toDataURL(url, { margin: 1, width: 480, errorCorrectionLevel: 'M', color: { dark: '#111111', light: '#ffffff' } });
+    // margin 4 = the 4-module quiet zone phone scanners expect; pure black on white
+    const png = await toDataURL(url, { margin: 4, width: 560, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
     $('qr').src = png;
     $('present-qr').src = png;
   } catch (e) {

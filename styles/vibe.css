@@ -165,7 +165,7 @@ footer.foot .wrap { display: flex; justify-content: space-between; gap: 8px; fle
 .opt input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--primary); }
 
 .share-qr { display: grid; place-items: center; background: #fff; border-radius: 14px; padding: 12px; border: 1px solid var(--line); }
-.share-qr img { width: 100%; max-width: 240px; height: auto; image-rendering: pixelated; }
+.share-qr img { width: 100%; max-width: 280px; height: auto; image-rendering: pixelated; }
 .share-link { display: flex; gap: 8px; margin-top: 12px; }
 .share-link .input { font-size: 13px; padding: 8px 10px; }
 .big-number { font-size: 40px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
@@ -321,8 +321,8 @@ footer.foot .wrap { display: flex; justify-content: space-between; gap: 8px; fle
 .present-side { grid-column: 2; grid-row: 2; align-self: end; margin: 0 2vw 2.5vh 0; background: #fff; color: #191919; border-radius: 16px;
   padding: 12px 12px 8px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
 .vz-stage-wrap.is-presenting .present-side:not(.is-off), .vz-stage-wrap:fullscreen .present-side:not(.is-off) { display: block; }
-.present-side img { width: clamp(120px, 15vw, 230px); height: auto; display: block; image-rendering: pixelated; }
-.present-side span { display: block; font-size: clamp(12px, 1vw, 16px); font-weight: 600; margin-top: 4px; max-width: clamp(120px, 15vw, 230px);
+.present-side img { width: clamp(150px, 17vw, 280px); height: auto; display: block; image-rendering: pixelated; }
+.present-side span { display: block; font-size: clamp(12px, 1vw, 16px); font-weight: 600; margin-top: 4px; max-width: clamp(150px, 17vw, 280px);
   overflow-wrap: anywhere; }
 .present-closed { display: none; }
 .vz-stage-wrap.is-closed .present-closed { display: inline-flex; }
