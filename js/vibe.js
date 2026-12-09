@@ -73,7 +73,12 @@ export async function getPoll(id) {
 
 export function watchPoll(id, onChange, onError) {
   return onSnapshot(pollRef(id),
-    snap => onChange(snap.exists() ? { id: snap.id, ...snap.data({ serverTimestamps: 'estimate' }) } : null),
+    snap => {
+      // Offline with nothing cached Firestore reports "no such document" from the cache; that is
+      // not proof the poll is gone, so wait for the server's answer instead.
+      if (!snap.exists() && snap.metadata.fromCache) return;
+      onChange(snap.exists() ? { id: snap.id, ...snap.data({ serverTimestamps: 'estimate' }) } : null);
+    },
     onError);
 }
 

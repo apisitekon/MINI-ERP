@@ -32,6 +32,13 @@
         <span class="spinner" aria-hidden="true"></span>
       </div>
 
+      <div id="s-slow" class="answer-done" hidden>
+        <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--muted);">wifi_off</span>
+        <h1 style="font-size:22px;">โหลดช้ากว่าปกติ</h1>
+        <p class="muted">ตรวจสอบอินเทอร์เน็ตของคุณ แล้วลองใหม่อีกครั้ง</p>
+        <button type="button" class="btn" id="btn-reload"><span class="material-symbols-outlined" aria-hidden="true">refresh</span>ลองใหม่</button>
+      </div>
+
       <div id="s-missing" class="answer-done" hidden>
         <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--muted);">search_off</span>
         <h1 style="font-size:22px;">ไม่พบแบบสอบถามนี้</h1>
@@ -86,7 +93,7 @@ function bumpSent() {
   try { localStorage.setItem(SENT_KEY, String(sentCount() + 1)); } catch (e) { /* private mode: no local limit */ }
 }
 function show(which) {
-  ['loading', 'missing', 'closed', 'form', 'done'].forEach(s => { $(`s-${s}`).hidden = s !== which; });
+  ['loading', 'slow', 'missing', 'closed', 'form', 'done'].forEach(s => { $(`s-${s}`).hidden = s !== which; });
 }
 
 function renderState() {
@@ -108,12 +115,21 @@ function renderState() {
   show('form');
 }
 
+// Never sit on the spinner forever (slow network, blocked requests): offer a retry instead.
+let loaded = false;
+const slowTimer = setTimeout(() => { if (!loaded) show('slow'); }, 15000);
+$('btn-reload').addEventListener('click', () => location.reload());
+
 if (!pollId) {
+  loaded = true;
   show('missing');
 } else {
-  watchPoll(pollId, p => { poll = p; renderState(); }, (e) => {
+  watchPoll(pollId, p => { loaded = true; clearTimeout(slowTimer); poll = p; renderState(); }, (e) => {
     console.error(e);
-    show('missing');
+    loaded = true;
+    clearTimeout(slowTimer);
+    // a network problem is not "poll not found": offer a retry for those
+    show(e?.code === 'unavailable' || e?.code === 'deadline-exceeded' ? 'slow' : 'missing');
   });
 }
 
