@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ตอบแบบสอบถาม — คำ · Quick Vibe Poll</title>
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=swap" rel="stylesheet" />
+  <script>
+    try { var t = localStorage.getItem('ds-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <!-- absolute paths: this page is also served at /v/<pollId> -->
+  <link rel="stylesheet" href="/styles/vibe.css" />
+</head>
+<body>
+<div class="answer-page">
+  <header class="top">
+    <div class="wrap">
+      <span class="brand">
+        <span class="logo" aria-hidden="true">คำ</span>
+        <span><b>Quick Vibe Poll</b><small>ตอบได้เลย ไม่ต้องล็อกอิน</small></span>
+      </span>
+    </div>
+  </header>
+
+  <main>
+    <div class="answer-card panel" aria-live="polite">
+      <div id="s-loading" style="text-align:center;padding:24px 0;">
+        <span class="spinner" aria-hidden="true"></span>
+      </div>
+
+      <div id="s-missing" class="answer-done" hidden>
+        <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--muted);">search_off</span>
+        <h1 style="font-size:22px;">ไม่พบแบบสอบถามนี้</h1>
+        <p class="muted">ลิงก์อาจไม่ครบ หรือแบบสอบถามถูกลบไปแล้ว</p>
+      </div>
+
+      <div id="s-closed" hidden>
+        <div class="q" id="q-closed"></div>
+        <div class="notice"><span class="material-symbols-outlined" aria-hidden="true">pause_circle</span><div>แบบสอบถามนี้ปิดรับคำตอบแล้ว ขอบคุณที่สนใจ</div></div>
+      </div>
+
+      <form id="s-form" hidden novalidate>
+        <div class="q" id="q-form"></div>
+        <label class="sr-only" for="answer">คำตอบของคุณ</label>
+        <textarea class="textarea" id="answer" maxlength="200" rows="2" placeholder="พิมพ์คำตอบสั้น ๆ" enterkeyhint="send" autocomplete="off"></textarea>
+        <div class="row small muted" style="justify-content:space-between;margin-top:6px;">
+          <span id="remaining"></span>
+          <span><span id="a-count">0</span>/200</span>
+        </div>
+        <button type="submit" class="btn btn-primary" id="btn-send">
+          <span class="material-symbols-outlined" aria-hidden="true">send</span>ส่งคำตอบ
+        </button>
+      </form>
+
+      <div id="s-done" class="answer-done" hidden>
+        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+        <h1 style="font-size:24px;margin:6px 0;">ส่งแล้ว ขอบคุณ!</h1>
+        <p class="muted" id="done-text"></p>
+        <button type="button" class="btn" id="btn-again"><span class="material-symbols-outlined" aria-hidden="true">add</span>ส่งอีกคำตอบ</button>
+      </div>
+    </div>
+  </main>
+
+  <footer class="foot"><div class="wrap"><span>คำ · Quick Vibe Poll</span><a href="/">daddysecret.site</a></div></footer>
+</div>
+
+<script type="module">
+import { watchPoll, submitResponse, ANSWER_MAX } from '/js/vibe.js';
+
+const $ = (id) => document.getElementById(id);
+const fromPath = /^\/v\/([A-Za-z0-9_-]{6,64})\/?$/.exec(location.pathname);
+const pollId = fromPath ? fromPath[1] : (new URLSearchParams(location.search).get('p') || '');
+const SENT_KEY = `qvp-sent:${pollId}`;
+
+let poll = null;
+let justSent = false;
+
+function sentCount() {
+  try { return Number(localStorage.getItem(SENT_KEY)) || 0; } catch (e) { return 0; }
+}
+function bumpSent() {
+  try { localStorage.setItem(SENT_KEY, String(sentCount() + 1)); } catch (e) { /* private mode: no local limit */ }
+}
+function show(which) {
+  ['loading', 'missing', 'closed', 'form', 'done'].forEach(s => { $(`s-${s}`).hidden = s !== which; });
+}
+
+function renderState() {
+  if (!poll) { show('missing'); return; }
+  $('q-form').textContent = poll.question;
+  $('q-closed').textContent = poll.question;
+  document.title = `${poll.question} — คำ`;
+  if (poll.status !== 'open') { show('closed'); return; }
+  const left = Math.max(0, (poll.maxPerDevice || 1) - sentCount());
+  if (justSent || left === 0) {
+    $('done-text').textContent = left > 0
+      ? `ส่งได้อีก ${left} คำตอบ`
+      : 'คุณส่งคำตอบครบแล้ว ดูผลรวมได้บนจอของผู้จัด';
+    $('btn-again').hidden = left === 0;
+    show('done');
+    return;
+  }
+  $('remaining').textContent = poll.maxPerDevice > 1 ? `ส่งได้อีก ${left} คำตอบ` : '';
+  show('form');
+}
+
+if (!pollId) {
+  show('missing');
+} else {
+  watchPoll(pollId, p => { poll = p; renderState(); }, (e) => {
+    console.error(e);
+    show('missing');
+  });
+}
+
+const input = $('answer');
+input.addEventListener('input', () => { $('a-count').textContent = input.value.length; });
+input.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('s-form').requestSubmit(); }
+});
+
+$('s-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = input.value.replace(/\s+/g, ' ').trim().slice(0, ANSWER_MAX);
+  if (!text) { input.focus(); return; }
+  const btn = $('btn-send');
+  btn.disabled = true;
+  try {
+    await submitResponse(pollId, text);
+    bumpSent();
+    input.value = '';
+    $('a-count').textContent = '0';
+    justSent = true;
+    renderState();
+  } catch (err) {
+    console.error(err);
+    // The rules reject answers once the owner closes the poll.
+    if (err?.code === 'permission-denied') { poll = { ...poll, status: 'closed' }; renderState(); }
+    else alert('ส่งคำตอบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง');
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+$('btn-again').addEventListener('click', () => {
+  justSent = false;
+  renderState();
+  input.focus();
+});
+</script>
+</body>
+</html>
