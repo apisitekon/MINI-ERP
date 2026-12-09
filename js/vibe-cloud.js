@@ -149,7 +149,27 @@ function colorClass(term, layout) {
 // ---------- cloud layout ----------
 const measureCtx = document.createElement('canvas').getContext('2d');
 
-function findSpot(w, h, W, H, placed) {
+// Placed boxes are bucketed into a coarse grid so each overlap test only looks at
+// neighbours; this keeps 150-200 word clouds fast enough to redraw on every answer.
+const CELL = 48;
+function makeGrid() { return new Map(); }
+function gridCells(x, y, w, h, fn) {
+  const c0 = Math.floor(x / CELL), c1 = Math.floor((x + w) / CELL);
+  const r0 = Math.floor(y / CELL), r1 = Math.floor((y + h) / CELL);
+  for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) { if (fn(c * 4096 + r) === false) return false; }
+  return true;
+}
+function gridAdd(grid, box) {
+  gridCells(box.x, box.y, box.w, box.h, key => { let a = grid.get(key); if (!a) grid.set(key, a = []); a.push(box); });
+}
+function gridHit(grid, x, y, w, h) {
+  return !gridCells(x, y, w, h, key => {
+    const a = grid.get(key);
+    if (a) for (const p of a) if (x < p.x + p.w && x + w > p.x && y < p.y + p.h && y + h > p.y) return false;
+  });
+}
+
+function findSpot(w, h, W, H, grid) {
   const cx = W / 2, cy = H / 2, k = Math.max(1, W / H);
   for (let t = 0; t < 600; t += 0.08) {
     const r = 2.6 * t;
@@ -157,11 +177,7 @@ function findSpot(w, h, W, H, placed) {
     const y = cy + r * Math.sin(t) - h / 2;
     if (r * k > W / 2 + w && r > H / 2 + h) break; // spiral has left the stage on every side
     if (x < 2 || y < 2 || x + w > W - 2 || y + h > H - 2) continue;
-    let hit = false;
-    for (const p of placed) {
-      if (x < p.x + p.w && x + w > p.x && y < p.y + p.h && y + h > p.y) { hit = true; break; }
-    }
-    if (!hit) return { x, y };
+    if (!gridHit(grid, x, y, w, h)) return { x, y };
   }
   return null;
 }
@@ -171,9 +187,11 @@ function layoutCloud(terms, W, H, fontFamily) {
   const maxC = terms[0].count, minC = terms[terms.length - 1].count;
   let fMax = Math.min(W / 6.5, H / 3.4, 132);
   let best = [];
+  const floor = terms.length > 80 ? 11 : 13; // big clouds may use slightly smaller small words
+  const fMaxFloor = floor * 4;
   for (let attempt = 0; attempt < 7; attempt++) {
-    const fMin = Math.max(13, fMax * 0.2);
-    const placed = [], out = [];
+    const fMin = Math.max(floor, fMax * 0.2);
+    const grid = makeGrid(), out = [];
     let failed = 0;
     for (const term of terms) {
       const ratio = maxC === minC ? 0.55 : Math.sqrt((term.count - minC) / (maxC - minC));
@@ -184,15 +202,18 @@ function layoutCloud(terms, W, H, fontFamily) {
       if (w > W * 0.92) { size *= (W * 0.92) / w; w = W * 0.92; }
       size = Math.round(size * 10) / 10;
       const box = { w: Math.ceil(w) + 10, h: Math.ceil(size * 1.3) + 4 };
-      const spot = findSpot(box.w, box.h, W, H, placed);
+      const spot = findSpot(box.w, box.h, W, H, grid);
       if (!spot) { failed++; continue; }
       const item = { term, text, size, x: spot.x, y: spot.y, w: box.w, h: box.h };
-      placed.push(item);
+      gridAdd(grid, item);
       out.push(item);
     }
     if (out.length > best.length) best = out;
     if (!failed) return out;
-    fMax *= 0.86;
+    // Shrink and retry, faster when far from fitting, but keep the biggest word at least
+    // 4x the smallest: past that the cloud loses its hierarchy, so drop the tail instead.
+    if (fMax <= fMaxFloor) break;
+    fMax = Math.max(fMaxFloor, fMax * (failed > terms.length * 0.25 ? 0.72 : 0.86));
   }
   return best; // whatever fits after shrinking; the rest stay in the table view
 }
@@ -374,8 +395,10 @@ export function createStage(host, { onPick } = {}) {
 
   function renderRanking(model, layout) {
     const wrap = layer('vz-rank');
-    const terms = model.terms.slice(0, Math.min(layout.maxWords, 20));
     const H = host.clientHeight || 400;
+    // Show as many rows as fit at >= 12px, up to the chosen limit (the table has the rest).
+    const fitRows = Math.max(5, Math.floor((H - 36 - legendRoom(layout)) / (12 * 1.62)));
+    const terms = model.terms.slice(0, Math.min(layout.maxWords, fitRows));
     // Each row is ~1.25em tall plus a 0.35em gap; 36px is the vertical padding.
     const setFont = f => {
       wrap.style.setProperty('--vz-rank-font', `${f.toFixed(1)}px`);
@@ -463,8 +486,27 @@ export function createStage(host, { onPick } = {}) {
     host.appendChild(legend);
   }
 
+  // Big clouds can take a few hundred ms to lay out. When answers stream in, wait about
+  // three times the last draw's cost between redraws so the page stays responsive;
+  // layout changes and resizes still redraw on the next frame.
+  let cost = 0, lastEnd = 0, timer = 0;
+  function schedule(now) {
+    if (now && timer) { clearTimeout(timer); timer = 0; }
+    if (frame || timer) return;
+    const wait = now ? 0 : lastEnd + Math.min(1500, cost * 3) - performance.now();
+    if (wait > 16) timer = setTimeout(() => { timer = 0; frame = requestAnimationFrame(draw); }, wait);
+    else frame = requestAnimationFrame(draw);
+  }
+
   function draw() {
     frame = 0;
+    const t0 = performance.now();
+    drawNow();
+    lastEnd = performance.now();
+    cost = lastEnd - t0;
+  }
+
+  function drawNow() {
     if (!last) return;
     const { model, layout } = last;
     host.dataset.layout = layout.type;
@@ -482,16 +524,17 @@ export function createStage(host, { onPick } = {}) {
     renderLegend(layout);
   }
 
-  const resize = new ResizeObserver(() => { if (last && !frame) frame = requestAnimationFrame(draw); });
+  const resize = new ResizeObserver(() => { if (last) schedule(true); });
   resize.observe(host);
   document.fonts?.ready.then(() => { if (last) draw(); });
 
   return {
     render(model, layout) {
+      const layoutChanged = !last || JSON.stringify(last.layout) !== JSON.stringify(layout);
       last = { model, layout };
-      if (!frame) frame = requestAnimationFrame(draw);
+      schedule(layoutChanged);
     },
-    destroy() { resize.disconnect(); },
+    destroy() { resize.disconnect(); clearTimeout(timer); if (frame) cancelAnimationFrame(frame); },
   };
 }
 

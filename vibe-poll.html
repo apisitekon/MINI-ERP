@@ -88,11 +88,7 @@
               </select>
             </label>
             <label class="opt">จำนวน
-              <select class="select select-sm" id="opt-max">
-                <option value="20">20</option>
-                <option value="40">40</option>
-                <option value="80">80</option>
-              </select>
+              <select class="select select-sm" id="opt-max"></select>
             </label>
             <label class="opt">นับคำ
               <select class="select select-sm" id="opt-mode">
@@ -207,7 +203,7 @@ import { subscribe } from '/js/auth-state.js';
 import { signInWithGoogle, signOutUser } from '/js/firebase-config.js';
 import {
   loadAccess, getPoll, watchPoll, watchResponses, watchSettings, watchAnalysis, saveSettings, saveAnalysis,
-  setPollStatus, deletePoll, answerUrl, normalizeLayout, DEFAULT_LAYOUT, RESPONSE_WINDOW
+  setPollStatus, deletePoll, answerUrl, normalizeLayout, DEFAULT_LAYOUT, RESPONSE_WINDOW, WORD_LIMITS
 } from '/js/vibe.js';
 import { createStage, buildModel, toCsv, LAYOUTS, SENTIMENT_TH } from '/js/vibe-cloud.js';
 import { engineHealth, analyzeSentiment, getEngineKey, setEngineKey, EngineError } from '/js/local-engine.js';
@@ -309,6 +305,7 @@ LAYOUTS.forEach((l, i) => {
 });
 $('opt-palette').addEventListener('change', e => updateLayout({ palette: e.target.value }));
 $('opt-bg').addEventListener('change', e => updateLayout({ background: e.target.value }));
+for (const n of WORD_LIMITS) $('opt-max').add(new Option(String(n), String(n)));
 $('opt-max').addEventListener('change', e => updateLayout({ maxWords: Number(e.target.value) }));
 $('opt-mode').addEventListener('change', e => updateLayout({ wordMode: e.target.value }));
 $('opt-counts').addEventListener('change', e => updateLayout({ showCounts: e.target.checked }));

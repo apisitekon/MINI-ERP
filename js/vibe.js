@@ -18,11 +18,14 @@ export const DEVICE_LIMITS = [1, 3, 5, 10];
 // Upper bound on answers streamed into the owner's page; the UI says so when it is reached.
 export const RESPONSE_WINDOW = 2000;
 
+// Choices for how many words/answers a layout shows.
+export const WORD_LIMITS = Object.freeze([10, 20, 30, 40, 60, 80, 100, 150, 200]);
+
 export const DEFAULT_LAYOUT = Object.freeze({
   type: 'cloud',        // cloud | pills | ranking | stream
   palette: 'vivid',     // vivid | mono | theme | sentiment
   background: 'dark',   // dark | light
-  maxWords: 40,         // 20 | 40 | 80
+  maxWords: 40,         // one of WORD_LIMITS
   showCounts: true,
   wordMode: 'whole',    // whole (each answer is one term) | split (Thai word segmentation)
 });
@@ -123,7 +126,7 @@ export function normalizeLayout(layout) {
   if (!['cloud', 'pills', 'ranking', 'stream'].includes(l.type)) l.type = DEFAULT_LAYOUT.type;
   if (!['vivid', 'mono', 'theme', 'sentiment'].includes(l.palette)) l.palette = DEFAULT_LAYOUT.palette;
   if (!['dark', 'light'].includes(l.background)) l.background = DEFAULT_LAYOUT.background;
-  if (![20, 40, 80].includes(l.maxWords)) l.maxWords = DEFAULT_LAYOUT.maxWords;
+  if (!WORD_LIMITS.includes(l.maxWords)) l.maxWords = DEFAULT_LAYOUT.maxWords;
   if (!['whole', 'split'].includes(l.wordMode)) l.wordMode = DEFAULT_LAYOUT.wordMode;
   l.showCounts = l.showCounts !== false;
   return l;
