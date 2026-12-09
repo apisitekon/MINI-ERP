@@ -48,7 +48,9 @@ Tagline ที่แนะนำ: *รู้ว่างานไหนทำเ
 - [x] ใช้อัตรา WHT เริ่มต้นจาก settings ใน editor + เลือกอัตราต่อเอกสาร (1/2/3/5%) + ตัวเลือก e-WHT 1%
 - [x] แก้ข้อความ "WHT 3%" ที่ hardcode ใน dashboard/editor/meta
 - [x] ช่อง "ที่มาของงาน" ในลูกค้าและใบเสนอราคา (Fastwork, Facebook, LINE, IG, คนแนะนำ, ลูกค้าเก่า, อื่น ๆ)
-- [ ] Publish `firestore.rules` ใน Firebase Console (ไม่ auto-deploy)
+- [x] Publish `firestore.rules` ใน Firebase Console (ไม่ auto-deploy) — ทำแล้ว 9 ธ.ค. 2569 รวมกฎของ Quick Vibe Poll
+- [x] บริการที่ 3 "คำ — Quick Vibe Poll": word cloud สดจากคำตอบ, QR ให้ผู้ตอบไม่ต้องล็อกอิน, สิทธิ์ใช้งานเปิดใน admin.html, วิเคราะห์ความรู้สึกผ่าน Local Engine
+- [ ] Firebase App Check สำหรับคำตอบ Quick Vibe Poll — ผู้ตอบไม่ล็อกอิน จำกัดจำนวนต่อเครื่องได้แค่ฝั่งผู้ตอบ ควรทำก่อนแชร์ QR วงกว้าง
 
 ### Next — เริ่มขาย (พ.ย.–ธ.ค. 2569)
 - [x] Dashboard ช่องทางรับงาน: รายได้, win rate ใบเสนอราคา, มูลค่างานเฉลี่ย, จำนวนวันกว่าจะได้เงิน — แยกตามช่องทาง
@@ -90,3 +92,11 @@ Tagline ที่แนะนำ: *รู้ว่างานไหนทำเ
 - เอกสารเก็บ `businessId`; หน้า print ใช้ธุรกิจนั้น หรือ fallback เป็นค่าเริ่มต้น
 - ขีดจำกัด: `businessLimit` ที่แอดมินตั้ง > Pro 3 > อื่น ๆ 1 — บังคับใน `firestore.rules` (ต้องแก้คู่กับ `PLANS` ใน `js/firebase-config.js`)
 - บัญชีที่ถูกลดแพ็กเกจ: ข้อมูลยังอยู่ แก้/ลบได้ แต่เพิ่มไม่ได้ และเลือกออกเอกสารได้เฉพาะ N ธุรกิจแรก (ค่าเริ่มต้นก่อน)
+
+## 8. หมายเหตุทางเทคนิค: Quick Vibe Poll
+
+- ข้อมูล: `polls/{id}` (คำถาม, สถานะ open/closed) · `polls/{id}/responses` (ผู้ตอบไม่ต้องล็อกอิน สร้างได้เฉพาะตอน poll เปิด อ่านได้เฉพาะเจ้าของ/แอดมิน) · `polls/{id}/private/settings` (คำที่ซ่อน, layout) · `polls/{id}/private/analysis` (ผล sentiment)
+- สิทธิ์: `users/{uid}.vibePoll` ใช้บริการ, `vibeEngine` ใช้ Local Engine — แอดมินตั้งใน `admin.html` เท่านั้น (บังคับใน `firestore.rules`)
+- ลิงก์ผู้ตอบ `/v/<id>` rewrite ไป `vibe-answer.html` (ตั้งใน `firebase.json`); QR ชี้ไปโดเมน `*.firebaseapp.com` เพราะแอปสแกน QR บางตัวบน Android รู้จักลิงก์เฉพาะ TLD เดิม ๆ เช่น .com
+- Local Engine รันบนเครื่องผู้ใช้ที่ `127.0.0.1:8783` (ไม่มี sentiment บนเซิร์ฟเวอร์) ป้องกันด้วย key และรายชื่อ origin ที่อนุญาต — แก้ไฟล์ `start.ps1` ของ engine เพื่อเพิ่ม origin
+- Sentiment เป็นค่าประมาณจากพจนานุกรม ไม่เข้าใจคำสแลงหรือการประชด ต้องตรวจทานเอง
