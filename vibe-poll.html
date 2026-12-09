@@ -172,6 +172,8 @@
               <button type="button" class="btn btn-sm btn-primary" id="btn-analyze"><span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>วิเคราะห์คำตอบ</button>
               <span class="small muted" id="analyze-progress"></span>
             </div>
+            <label class="opt" style="margin-top:12px;"><input type="checkbox" id="opt-auto" /> วิเคราะห์คำตอบใหม่อัตโนมัติ</label>
+            <p class="small muted" id="auto-status" style="margin:4px 0 0;"></p>
 
             <div id="sent-results" hidden style="margin-top:16px;">
               <p class="small muted" id="sent-summary" style="margin:0;"></p>
@@ -549,50 +551,134 @@ $('btn-engine-test').addEventListener('click', async () => {
   }
 });
 
-$('btn-analyze').addEventListener('click', async () => {
-  if (!state.responses.length) { toast('ยังไม่มีคำตอบให้วิเคราะห์'); return; }
+// The button re-analyzes everything. Auto mode (below) only sends answers that have no label yet,
+// and falls back to a full re-analysis when the engine version changed since the stored result.
+const SENT_KEYS = ['positive', 'negative', 'mixed', 'neutral'];
+function tally(labels) {
+  const counts = { positive: 0, negative: 0, mixed: 0, neutral: 0 };
+  for (const label of Object.values(labels)) if (counts[label] !== undefined) counts[label]++;
+  return counts;
+}
+function absorb(results, labels, matched) {
+  for (const [rid, r] of results) {
+    labels[rid] = SENT_KEYS.includes(r.label) ? r.label : 'neutral';
+    if (Array.isArray(r.matched_terms) && r.matched_terms.length) matched[rid] = r.matched_terms.slice(0, 6).map(String);
+    else delete matched[rid];
+  }
+}
+
+let analyzing = false;
+async function analyze({ auto }) {
+  if (analyzing) return false;
+  analyzing = true;
   const btn = $('btn-analyze');
   btn.disabled = true;
   const progress = $('analyze-progress');
+  const show = (done, total) => { progress.textContent = `${auto ? 'อัตโนมัติ ' : ''}${done}/${total}`; };
   try {
-    const list = state.responses.map(r => ({ id: r.id, text: r.text }));
-    const { version, results } = await analyzeSentiment(list, keyInput.value.trim(), (done, total) => {
-      progress.textContent = `${done}/${total}`;
-    });
-    engineState('ok', `เชื่อมต่อแล้ว · engine ${version}`);
-    const counts = { positive: 0, negative: 0, mixed: 0, neutral: 0 };
-    const labels = {}, matched = {};
-    for (const [rid, s] of results) {
-      const label = counts[s.label] !== undefined ? s.label : 'neutral';
-      counts[label]++;
-      labels[rid] = label;
-      if (Array.isArray(s.matched_terms) && s.matched_terms.length) matched[rid] = s.matched_terms.slice(0, 6).map(String);
+    const key = keyInput.value.trim();
+    const all = state.responses.map(r => ({ id: r.id, text: r.text }));
+    const base = auto ? state.analysis : null;
+    const baseLabels = base?.labels || {};
+    const todo = auto ? all.filter(r => !baseLabels[r.id]) : all;
+    if (!todo.length) return true;
+    let { version, results } = await analyzeSentiment(todo, key, show);
+    let labels = {}, matched = {};
+    if (base && String(version || '') === String(base.engineVersion || '')) {
+      labels = { ...baseLabels };
+      matched = { ...(base.matched || {}) };
+    } else if (base) {
+      // engine was updated: older labels came from other rules, so label everything again
+      ({ version, results } = await analyzeSentiment(all, key, show));
     }
-    await saveAnalysis(pollId, { engineVersion: String(version || ''), total: results.size, counts, labels, matched });
-    toast(`วิเคราะห์ ${results.size} คำตอบแล้ว`);
+    absorb(results, labels, matched);
+    // an answer the engine skipped must not stay "new" forever (auto mode would keep retrying it)
+    for (const r of all) if (!labels[r.id]) labels[r.id] = 'neutral';
+    await saveAnalysis(pollId, { engineVersion: String(version || ''), total: Object.keys(labels).length, counts: tally(labels), labels, matched });
+    engineState('ok', `เชื่อมต่อแล้ว · engine ${version}`);
+    if (!auto) toast(`วิเคราะห์ ${results.size} คำตอบแล้ว`);
+    autoPaused = '';
+    return true;
   } catch (e) {
     console.error(e);
-    if (e instanceof EngineError) engineState('error', 'วิเคราะห์ไม่สำเร็จ', e.message);
-    else toast(e?.code === 'permission-denied' ? 'บันทึกผลไม่ได้ — บัญชีนี้ไม่มีสิทธิ์ Local Engine' : 'บันทึกผลวิเคราะห์ไม่สำเร็จ', 'error');
+    if (e instanceof EngineError) {
+      engineState('error', 'วิเคราะห์ไม่สำเร็จ', e.message);
+      autoPaused = e.code === 'bad_key' ? 'key ไม่ถูกต้อง' : e.code === 'unreachable' ? 'เชื่อมต่อ engine ไม่ได้' : 'engine ตอบกลับผิดพลาด';
+    } else {
+      autoPaused = e?.code === 'permission-denied' ? 'บัญชีนี้ไม่มีสิทธิ์ Local Engine' : 'บันทึกผลวิเคราะห์ไม่สำเร็จ';
+      if (!auto) toast(e?.code === 'permission-denied' ? 'บันทึกผลไม่ได้ — บัญชีนี้ไม่มีสิทธิ์ Local Engine' : 'บันทึกผลวิเคราะห์ไม่สำเร็จ', 'error');
+    }
+    return false;
   } finally {
+    analyzing = false;
     btn.disabled = false;
     progress.textContent = '';
+    renderAutoStatus();
+    scheduleAuto();
   }
+}
+
+$('btn-analyze').addEventListener('click', async () => {
+  if (!state.responses.length) { toast('ยังไม่มีคำตอบให้วิเคราะห์'); return; }
+  autoPaused = '';
+  await analyze({ auto: false });
 });
+
+// ---- auto-analyze new answers ----
+const AUTO_STORE = 'qvp-auto-analyze';
+let autoOn = (() => { try { return localStorage.getItem(AUTO_STORE) !== '0'; } catch (e) { return true; } })();
+let autoPaused = '';   // why auto mode stopped (engine closed, wrong key, ...); cleared by a manual action
+let autoTimer = 0;
+$('opt-auto').checked = autoOn;
+$('opt-auto').addEventListener('change', e => {
+  autoOn = e.target.checked;
+  try { localStorage.setItem(AUTO_STORE, autoOn ? '1' : '0'); } catch (err) { /* private mode */ }
+  autoPaused = '';
+  renderAutoStatus();
+  scheduleAuto();
+});
+keyInput.addEventListener('input', () => { autoPaused = ''; renderAutoStatus(); scheduleAuto(); });
+
+const pendingCount = () => {
+  const labels = state.analysis?.labels;
+  return labels ? state.responses.filter(r => !labels[r.id]).length : 0;
+};
+function renderAutoStatus() {
+  const el = $('auto-status');
+  const fresh = pendingCount();
+  const banner = $('sent-stale');
+  banner.hidden = !state.analysis || !fresh;
+  banner.textContent = autoOn && !autoPaused
+    ? `มีคำตอบใหม่ ${fresh} รายการ — กำลังจะวิเคราะห์ให้อัตโนมัติ`
+    : `มีคำตอบใหม่ ${fresh} รายการที่ยังไม่ได้วิเคราะห์ — กด "วิเคราะห์คำตอบ" อีกครั้ง`;
+  if (!autoOn) { el.textContent = ''; return; }
+  if (!state.analysis) { el.textContent = 'กด "วิเคราะห์คำตอบ" ครั้งแรกก่อน จากนั้นคำตอบใหม่จะถูกวิเคราะห์ให้เอง'; return; }
+  if (autoPaused) { el.textContent = `หยุดวิเคราะห์อัตโนมัติ (${autoPaused}) — แก้ปัญหาแล้วกด "วิเคราะห์คำตอบ" เพื่อเริ่มใหม่`; return; }
+  el.textContent = analyzing ? 'กำลังวิเคราะห์คำตอบใหม่…' : fresh ? `มีคำตอบใหม่ ${fresh} รายการ จะวิเคราะห์ในอีกสักครู่` : 'วิเคราะห์ครบทุกคำตอบแล้ว · คำตอบใหม่จะถูกวิเคราะห์ให้เอง';
+}
+function scheduleAuto() {
+  if (autoTimer || !autoOn || autoPaused || analyzing) return;
+  if (!state.access?.engine || !state.analysis || !keyInput.value.trim() || !pendingCount()) return;
+  // wait a few seconds so a burst of answers goes to the engine in one batch
+  autoTimer = setTimeout(async () => {
+    autoTimer = 0;
+    if (!autoOn || autoPaused || analyzing || !pendingCount()) return;
+    await analyze({ auto: true });
+  }, 4000);
+}
 
 const SENT_ORDER = [['positive', 'pos'], ['mixed', 'mix'], ['neutral', 'neu'], ['negative', 'neg']];
 function renderSentiment() {
   const a = state.analysis;
   $('sent-results').hidden = !a;
-  if (!a) return;
+  if (!a) { renderAutoStatus(); return; }
   const counts = a.counts || {};
   const total = SENT_ORDER.reduce((s, [k]) => s + (counts[k] || 0), 0);
   const when = a.analyzedAt?.toDate?.();
   $('sent-summary').textContent = `วิเคราะห์ ${total.toLocaleString('th-TH')} คำตอบ${when ? ` · ${when.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}${a.engineVersion ? ` · engine ${a.engineVersion}` : ''}`;
   const labels = a.labels || {};
-  const fresh = state.responses.filter(r => !labels[r.id]).length;
-  $('sent-stale').hidden = !fresh;
-  $('sent-stale').textContent = `มีคำตอบใหม่ ${fresh} รายการที่ยังไม่ได้วิเคราะห์ — กด "วิเคราะห์คำตอบ" อีกครั้ง`;
+  renderAutoStatus();
+  scheduleAuto();
 
   const bar = $('sent-bar');
   bar.replaceChildren(...SENT_ORDER.filter(([k]) => counts[k]).map(([k, cls]) => {
