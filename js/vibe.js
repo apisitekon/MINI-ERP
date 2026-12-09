@@ -171,9 +171,22 @@ export async function saveAnalysis(pollId, { engineVersion, total, counts, label
 // ---- Links ----
 // Production serves /v/<id> through a hosting rewrite (firebase.json); local http-server
 // has no rewrites, so dev links use the query-string form.
-export function answerUrl(pollId) {
-  const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+export function answerUrl(pollId, loc = location) {
+  const local = loc.hostname === 'localhost' || loc.hostname === '127.0.0.1';
   return local
-    ? `${location.origin}/vibe-answer.html?p=${encodeURIComponent(pollId)}`
-    : `${location.origin}/v/${encodeURIComponent(pollId)}`;
+    ? `${loc.origin}/vibe-answer.html?p=${encodeURIComponent(pollId)}`
+    : `${loc.origin}/v/${encodeURIComponent(pollId)}`;
+}
+
+// Many Android scanner apps detect links with an old pattern that only knows classic endings
+// (.com, .org, .net, country codes) and show anything else (.site, .app, .dev) as plain text.
+// The QR therefore points at the project's Firebase default domain, which ends in .com and
+// serves exactly the same site, while the copyable link keeps the daddysecret.site name.
+const FIREBASE_PROJECT_ID = 'minierp-25208';
+const BRAND_HOSTS = new Set(['daddysecret.site', 'www.daddysecret.site']);
+export function qrUrl(pollId, loc = location) {
+  const url = new URL(answerUrl(pollId, loc));
+  if (BRAND_HOSTS.has(url.hostname)) url.hostname = `${FIREBASE_PROJECT_ID}.firebaseapp.com`;
+  else if (url.hostname.endsWith('.web.app')) url.hostname = url.hostname.replace(/\.web\.app$/, '.firebaseapp.com');
+  return url.toString();
 }

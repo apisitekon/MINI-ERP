@@ -203,7 +203,7 @@ import { subscribe } from '/js/auth-state.js';
 import { signInWithGoogle, signOutUser } from '/js/firebase-config.js';
 import {
   loadAccess, getPoll, watchPoll, watchResponses, watchSettings, watchAnalysis, saveSettings, saveAnalysis,
-  setPollStatus, deletePoll, answerUrl, normalizeLayout, DEFAULT_LAYOUT, RESPONSE_WINDOW, WORD_LIMITS
+  setPollStatus, deletePoll, answerUrl, qrUrl, normalizeLayout, DEFAULT_LAYOUT, RESPONSE_WINDOW, WORD_LIMITS
 } from '/js/vibe.js';
 import { createStage, buildModel, toCsv, LAYOUTS, SENTIMENT_TH } from '/js/vibe-cloud.js';
 import { engineHealth, analyzeSentiment, getEngineKey, setEngineKey, EngineError } from '/js/local-engine.js';
@@ -415,7 +415,7 @@ async function renderShare() {
   $('present-url').textContent = url.replace(/^https?:\/\//, '');
   try {
     // margin 4 = the 4-module quiet zone phone scanners expect; pure black on white
-    const png = await toDataURL(url, { margin: 4, width: 560, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
+    const png = await toDataURL(qrUrl(pollId), { margin: 4, width: 560, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
     $('qr').src = png;
     $('present-qr').src = png;
   } catch (e) {
