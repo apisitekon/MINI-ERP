@@ -85,6 +85,44 @@ service cloud.firestore {
         && request.resource.data.businessLimit == resource.data.businessLimit);
     }
 
+    // ---- Quick Vibe Poll access (users/{uid}.vibePoll / .vibeEngine, set by an admin) ----
+    function vibeFlag(field) {
+      return isSignedIn() && userProfileExists() && userProfile().get(field, false) == true;
+    }
+    // May create and manage polls.
+    function canVibe() {
+      return isAdmin() || vibeFlag('vibePoll');
+    }
+    // May also store Local Engine (sentiment) results. Requires vibePoll as well.
+    function canVibeEngine() {
+      return isAdmin() || (vibeFlag('vibePoll') && vibeFlag('vibeEngine'));
+    }
+    // A non-admin may never grant themselves either flag.
+    function vibeFlagsNotSelfGranted() {
+      return unchangedOrDefault('vibePoll', false) && unchangedOrDefault('vibeEngine', false);
+    }
+    function newProfileHasNoVibeFlags() {
+      let d = request.resource.data;
+      return (!('vibePoll' in d) || d.vibePoll == false)
+        && (!('vibeEngine' in d) || d.vibeEngine == false);
+    }
+    function pollPath(pollId) {
+      return /databases/$(database)/documents/polls/$(pollId);
+    }
+    function isPollOwner(pollId) {
+      return isSignedIn() && exists(pollPath(pollId))
+        && get(pollPath(pollId)).data.ownerUid == request.auth.uid;
+    }
+    function validPollFields() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['ownerUid', 'question', 'status', 'maxPerDevice', 'createdAt', 'updatedAt'])
+        && d.keys().hasAll(['ownerUid', 'question', 'status', 'maxPerDevice', 'createdAt', 'updatedAt'])
+        && d.question is string && d.question.size() >= 1 && d.question.size() <= 200
+        && d.status in ['open', 'closed']
+        && d.maxPerDevice is int && d.maxPerDevice >= 1 && d.maxPerDevice <= 10
+        && d.updatedAt == request.time;
+    }
+
     match /admins/{uid} {
       allow read: if isSignedIn();
       allow create: if isSignedIn()
@@ -104,6 +142,7 @@ service cloud.firestore {
         validNewCounter('customerCount') &&
         validNewCounter('productCount') &&
         !('businessLimit' in request.resource.data) &&
+        newProfileHasNoVibeFlags() &&
         validBusinesses()
       );
 
@@ -115,6 +154,7 @@ service cloud.firestore {
         validCounterStep('customerCount') &&
         validCounterStep('productCount') &&
         businessLimitUnchanged() &&
+        vibeFlagsNotSelfGranted() &&
         validBusinesses()
       );
 
@@ -133,6 +173,51 @@ service cloud.firestore {
 
     match /documents/{docId} {
       allow read, write: if ownsResource() || isAdmin();
+    }
+
+    // ---- Quick Vibe Poll ----
+    match /polls/{pollId} {
+      // Respondents (no sign-in) open a poll by its id to read the question and status.
+      allow get: if true;
+      allow list: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+      allow create: if canVibe()
+                    && request.resource.data.ownerUid == request.auth.uid
+                    && request.resource.data.createdAt == request.time
+                    && validPollFields();
+      allow update: if (isAdmin() || (canVibe() && resource.data.ownerUid == request.auth.uid))
+                    && request.resource.data.ownerUid == resource.data.ownerUid
+                    && request.resource.data.createdAt == resource.data.createdAt
+                    && validPollFields();
+      allow delete: if isAdmin() || (isSignedIn() && resource.data.ownerUid == request.auth.uid);
+
+      // Answers: anyone may add one while the poll is open; only the owner reads them.
+      match /responses/{responseId} {
+        allow create: if exists(pollPath(pollId))
+                      && get(pollPath(pollId)).data.status == 'open'
+                      && request.resource.data.keys().hasOnly(['text', 'createdAt'])
+                      && request.resource.data.text is string
+                      && request.resource.data.text.size() >= 1
+                      && request.resource.data.text.size() <= 200
+                      && request.resource.data.createdAt == request.time;
+        allow read, delete: if isAdmin() || isPollOwner(pollId);
+        allow update: if false;
+      }
+
+      // Owner-only state: display settings, and Local Engine results (engine access only).
+      match /private/{docId} {
+        allow read, delete: if isAdmin() || isPollOwner(pollId);
+        allow create, update: if (isAdmin() || isPollOwner(pollId)) && (
+          (docId == 'settings'
+            && (isAdmin() || canVibe())
+            && request.resource.data.keys().hasOnly(['hiddenWords', 'layout', 'updatedAt'])
+            && (!('hiddenWords' in request.resource.data)
+                || (request.resource.data.hiddenWords is list && request.resource.data.hiddenWords.size() <= 500)))
+          ||
+          (docId == 'analysis'
+            && canVibeEngine()
+            && request.resource.data.keys().hasOnly(['analyzedAt', 'engineVersion', 'total', 'counts', 'labels', 'matched']))
+        );
+      }
     }
   }
 }

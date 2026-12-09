@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Daddy Secret — รวมบริการ</title>
-  <meta name="description" content="รวมเครื่องมือออนไลน์ในที่เดียว — ระบบเอกสารฟรีแลนซ์ และระบบคุมใจการเทรด" />
+  <meta name="description" content="รวมเครื่องมือออนไลน์ในที่เดียว — ระบบเอกสารฟรีแลนซ์ ระบบคุมใจการเทรด และแบบสอบถาม word cloud แบบเรียลไทม์" />
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -28,6 +28,8 @@
       --erp-soft: #e1e0ff;
       --sati: #1f7a64;
       --sati-soft: #d6efe7;
+      --vibe: #c2410c;
+      --vibe-soft: #ffe4d5;
       --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 8px 24px rgba(16, 24, 40, .06);
       font-family: "Inter", "IBM Plex Sans Thai", "Leelawadee UI", Tahoma, system-ui, sans-serif;
       color-scheme: light;
@@ -38,6 +40,7 @@
         --primary: #a9aaff; --primary-soft: #2a2b5c;
         --erp: #a9aaff; --erp-soft: #2a2b5c;
         --sati: #4fc3a1; --sati-soft: #173a31;
+        --vibe: #fb8c4f; --vibe-soft: #3d2516;
         --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
         color-scheme: dark;
       }
@@ -47,6 +50,7 @@
       --primary: #a9aaff; --primary-soft: #2a2b5c;
       --erp: #a9aaff; --erp-soft: #2a2b5c;
       --sati: #4fc3a1; --sati-soft: #173a31;
+      --vibe: #fb8c4f; --vibe-soft: #3d2516;
       --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.25);
       color-scheme: dark;
     }
@@ -111,6 +115,7 @@
 
     .erp  { --c: var(--erp);  --c-soft: var(--erp-soft); }
     .sati { --c: var(--sati); --c-soft: var(--sati-soft); }
+    .vibe { --c: var(--vibe); --c-soft: var(--vibe-soft); }
 
     /* soon */
     .soon { margin-top: 20px; display: flex; align-items: center; gap: 14px; padding: 18px 22px; border-radius: 16px;
@@ -184,6 +189,23 @@
               <span class="go">เปิดระบบ<span class="material-symbols-outlined arrow" aria-hidden="true">open_in_new</span></span>
               <small>เปิดในแท็บใหม่</small>
             </div>
+          </a>
+
+          <a class="card vibe" href="vibe.html">
+            <div class="card-top">
+              <div class="icon"><span class="material-symbols-outlined" aria-hidden="true">cloud</span></div>
+              <span class="badge">เฉพาะสมาชิกที่ได้รับสิทธิ์</span>
+            </div>
+            <h2>คำ</h2>
+            <p class="en">Quick Vibe Poll — แบบสอบถามที่กลายเป็น word cloud แบบเรียลไทม์</p>
+            <p class="desc">ตั้งคำถามไม่กี่คำ ให้ทั้งห้องสแกน QR ตอบพร้อมกัน แล้วดูคำตอบรวมเป็นภาพบนจอทันที</p>
+            <ul class="features">
+              <li><span class="material-symbols-outlined" aria-hidden="true">qr_code_scanner</span>ผู้ตอบสแกน QR ตอบได้เลย ไม่ต้องล็อกอิน</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">dashboard_customize</span>word cloud สด 4 แบบ: เมฆคำ ป้ายคำ อันดับ คำตอบล่าสุด</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">present_to_all</span>ขึ้นจอเต็มจอ และซ่อนคำไม่เหมาะสมได้ทันที</li>
+              <li><span class="material-symbols-outlined" aria-hidden="true">psychology</span>วิเคราะห์ความรู้สึกด้วย Local Engine บนเครื่องของคุณ</li>
+            </ul>
+            <div class="cta"><span class="go">เปิดระบบ<span class="material-symbols-outlined arrow" aria-hidden="true">arrow_forward</span></span></div>
           </a>
 
         </div>

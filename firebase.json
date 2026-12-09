@@ -16,6 +16,9 @@
       "playwright.config.js",
       "firestore.rules"
     ],
+    "rewrites": [
+      { "source": "/v/**", "destination": "/vibe-answer.html" }
+    ],
     "headers": [
       {
         "source": "**/*.@(html|js|css)",

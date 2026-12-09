@@ -6,7 +6,7 @@ import {
   getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged, connectAuthEmulator
 } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
 import {
-  getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  getFirestore, initializeFirestore, memoryLocalCache, persistentLocalCache, persistentMultipleTabManager,
   doc, getDoc, getDocFromCache, setDoc, addDoc, updateDoc, deleteDoc,
   collection, query, where, getDocs, getDocsFromCache, getCountFromServer,
   Timestamp as FirestoreTimestamp, serverTimestamp, connectFirestoreEmulator, runTransaction
@@ -30,10 +30,23 @@ export const Timestamp = FirestoreTimestamp;
 // navigation re-initializes Firestore) can render from IndexedDB instantly instead of
 // always waiting on a fresh network round-trip. Falls back to memory-only cache on
 // browsers/contexts where IndexedDB isn't available (e.g. some private-browsing modes).
+// Some in-app browsers and strict privacy modes block localStorage/IndexedDB. Firestore only
+// discovers that asynchronously (and then never becomes usable), so probe up front and use a
+// memory cache there.
+function storageUsable() {
+  try {
+    const k = '__qvp_probe';
+    window.localStorage.setItem(k, '1');
+    window.localStorage.removeItem(k);
+    return !!window.indexedDB;
+  } catch (e) { return false; }
+}
 let dbInstance;
 try {
   dbInstance = initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+    localCache: storageUsable()
+      ? persistentLocalCache({ tabManager: persistentMultipleTabManager() })
+      : memoryLocalCache()
   });
 } catch (e) {
   console.warn('Firestore persistent cache unavailable, using memory cache:', e);
@@ -405,6 +418,24 @@ export async function updateUserPlan(uid, { plan, customerLimit, productLimit, b
   const data = { plan, customerLimit, productLimit };
   if (typeof businessLimit === 'number') data.businessLimit = businessLimit;
   await setDoc(doc(db, 'users', uid), data, { merge: true });
+  cacheClear();
+}
+
+// --- Service access (Quick Vibe Poll) ---
+// users/{uid}.vibePoll lets a member create polls; .vibeEngine additionally unlocks the
+// Local Engine sentiment panel. Admins always have both. Only an admin can set these —
+// firestore.rules rejects a member granting either flag to themselves.
+export function vibeAccess(profile, admin) {
+  const poll = !!admin || profile?.vibePoll === true;
+  const engine = !!admin || (poll && profile?.vibeEngine === true);
+  return { poll, engine };
+}
+
+export async function updateUserServices(uid, { vibePoll, vibeEngine }) {
+  await setDoc(doc(db, 'users', uid), {
+    vibePoll: !!vibePoll,
+    vibeEngine: !!vibePoll && !!vibeEngine,
+  }, { merge: true });
   cacheClear();
 }
 

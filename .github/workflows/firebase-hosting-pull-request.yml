@@ -1,5 +1,11 @@
 name: Deploy to Firebase Hosting on PR
 on: pull_request
+# The repo's default GITHUB_TOKEN is read-only; the deploy action needs to
+# create a check run and comment the preview URL on the PR.
+permissions:
+  checks: write
+  contents: read
+  pull-requests: write
 jobs:
   build_and_preview:
     if: '${{ github.event.pull_request.head.repo.full_name == github.repository }}'

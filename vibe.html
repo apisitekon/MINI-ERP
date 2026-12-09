@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คำ — Quick Vibe Poll · Daddy Secret</title>
+  <meta name="description" content="สร้างแบบสอบถามที่ผลออกมาเป็น word cloud แบบเรียลไทม์ ผู้ตอบสแกน QR ได้ทันทีโดยไม่ต้องล็อกอิน" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=swap" rel="stylesheet" />
+  <script>
+    try { var t = localStorage.getItem('ds-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/styles/vibe.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Daddy Secret หน้าแรก">
+        <span class="logo" aria-hidden="true">DS</span>
+        <span><b>Daddy Secret</b><small>คำ · Quick Vibe Poll</small></span>
+      </a>
+      <div class="top-right">
+        <div class="user-chip" id="user-chip"></div>
+        <div class="theme" role="group" aria-label="โหมดการแสดงผล">
+          <button type="button" data-theme-set="light" aria-pressed="false" title="โหมดสว่าง"><span class="material-symbols-outlined" aria-hidden="true">light_mode</span><span class="sr-only">สว่าง</span></button>
+          <button type="button" data-theme-set="dark" aria-pressed="false" title="โหมดมืด"><span class="material-symbols-outlined" aria-hidden="true">dark_mode</span><span class="sr-only">มืด</span></button>
+          <button type="button" data-theme-set="auto" aria-pressed="false" title="ตามการตั้งค่าเครื่อง"><span class="material-symbols-outlined" aria-hidden="true">contrast</span><span class="sr-only">ตามเครื่อง</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="state-loading" class="center-card">
+      <span class="spinner" aria-hidden="true"></span>
+      <p class="muted">กำลังโหลด…</p>
+    </section>
+
+    <section id="state-signin" class="center-card panel" hidden>
+      <span class="material-symbols-outlined big" aria-hidden="true">cloud</span>
+      <h1>คำ — Quick Vibe Poll</h1>
+      <p class="lead" style="margin:0 auto 20px;">ตั้งคำถามไม่กี่คำ ให้ทั้งห้องสแกน QR ตอบพร้อมกัน แล้วดูคำตอบรวมเป็น word cloud บนจอทันที</p>
+      <button type="button" class="btn btn-primary" id="btn-signin">
+        <span class="material-symbols-outlined" aria-hidden="true">login</span>เข้าสู่ระบบด้วย Google
+      </button>
+      <p class="small muted" style="margin-top:14px;">ผู้ตอบแบบสอบถามไม่ต้องล็อกอิน</p>
+    </section>
+
+    <section id="state-denied" class="center-card panel" hidden>
+      <span class="material-symbols-outlined big" aria-hidden="true">lock</span>
+      <h1>ยังไม่ได้รับสิทธิ์ใช้บริการนี้</h1>
+      <p class="lead" style="margin:0 auto 16px;">ช่วงนี้ Quick Vibe Poll เปิดให้เฉพาะสมาชิกที่ได้รับสิทธิ์ หากต้องการใช้งาน ติดต่อแอดมินที่ <a id="admin-mail" href="#"></a></p>
+      <p class="small muted" id="denied-who"></p>
+    </section>
+
+    <section id="state-error" class="center-card" hidden>
+      <div class="notice is-error"><span class="material-symbols-outlined" aria-hidden="true">error</span><div id="error-text"></div></div>
+    </section>
+
+    <section id="state-app" hidden>
+      <div class="page-head">
+        <span class="eyebrow">คำ · Quick Vibe Poll</span>
+        <h1>แบบสอบถามของฉัน</h1>
+        <p class="lead">สร้างคำถาม เปิด QR ให้ผู้ตอบสแกน แล้วดูคำตอบรวมเป็นภาพแบบเรียลไทม์</p>
+      </div>
+
+      <div class="list-grid">
+        <div class="panel">
+          <h2><span class="material-symbols-outlined" aria-hidden="true">list</span>ทั้งหมด</h2>
+          <ul class="poll-list" id="poll-list"></ul>
+          <p class="muted" id="poll-empty" hidden>ยังไม่มีแบบสอบถาม — เริ่มสร้างอันแรกได้ทางขวา</p>
+        </div>
+
+        <form class="panel stack" id="create-form" novalidate>
+          <h2><span class="material-symbols-outlined" aria-hidden="true">add_circle</span>สร้างแบบสอบถามใหม่</h2>
+          <label class="field">คำถาม
+            <textarea class="textarea" id="f-question" maxlength="200" required placeholder="เช่น นึกถึงทีมเราแล้วนึกถึงคำว่าอะไร?"></textarea>
+            <span class="counter"><span id="q-count">0</span>/200</span>
+          </label>
+          <label class="field">ผู้ตอบหนึ่งคนส่งได้กี่คำตอบ
+            <select class="select" id="f-max"></select>
+          </label>
+          <button type="submit" class="btn btn-primary" id="btn-create">
+            <span class="material-symbols-outlined" aria-hidden="true">rocket_launch</span>สร้างและเปิดรับคำตอบ
+          </button>
+          <p class="small muted" style="margin:0;">จำนวนคำตอบต่อคนนับจากเครื่องของผู้ตอบ จึงเป็นการจำกัดแบบหลวม ๆ</p>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap"><span>© <span id="yr">2026</span> Daddy Secret</span><span>daddysecret.site</span></div>
+  </footer>
+
+<script type="module">
+import { subscribe } from '/js/auth-state.js';
+import { signInWithGoogle, signOutUser, ADMIN_CONTACT_EMAIL } from '/js/firebase-config.js';
+import { loadAccess, listMyPolls, createPoll, QUESTION_MAX, DEVICE_LIMITS } from '/js/vibe.js';
+import { initThemeSwitch, toast, renderUserChip, formatThaiDate } from '/js/vibe-ui.js';
+
+document.getElementById('yr').textContent = new Date().getFullYear();
+initThemeSwitch();
+
+const states = ['loading', 'signin', 'denied', 'error', 'app'];
+function show(state) {
+  states.forEach(s => { document.getElementById(`state-${s}`).hidden = s !== state; });
+}
+
+const mail = document.getElementById('admin-mail');
+mail.textContent = ADMIN_CONTACT_EMAIL;
+mail.href = `mailto:${ADMIN_CONTACT_EMAIL}?subject=${encodeURIComponent('ขอสิทธิ์ใช้ Quick Vibe Poll')}`;
+
+const maxSelect = document.getElementById('f-max');
+DEVICE_LIMITS.forEach(n => {
+  const o = document.createElement('option');
+  o.value = n;
+  o.textContent = n === 1 ? '1 คำตอบ' : `สูงสุด ${n} คำตอบ`;
+  if (n === 3) o.selected = true;
+  maxSelect.appendChild(o);
+});
+
+const question = document.getElementById('f-question');
+question.addEventListener('input', () => { document.getElementById('q-count').textContent = question.value.length; });
+
+document.getElementById('btn-signin').addEventListener('click', async () => {
+  try { await signInWithGoogle(); } catch (e) {
+    if (e?.code !== 'auth/popup-closed-by-user') toast('เข้าสู่ระบบไม่สำเร็จ ลองใหม่อีกครั้ง', 'error');
+  }
+});
+
+let currentUser = null;
+
+subscribe(async (user) => {
+  currentUser = user;
+  renderUserChip(document.getElementById('user-chip'), user, async () => { await signOutUser(); });
+  if (!user) { show('signin'); return; }
+  show('loading');
+  try {
+    const access = await loadAccess(user.uid);
+    if (currentUser !== user) return;
+    if (!access.poll) {
+      document.getElementById('denied-who').textContent = `เข้าสู่ระบบเป็น ${user.email || user.displayName || ''}`;
+      show('denied');
+      return;
+    }
+    show('app');
+    await renderPolls(user.uid);
+  } catch (e) {
+    console.error(e);
+    document.getElementById('error-text').textContent = 'โหลดข้อมูลไม่สำเร็จ ลองรีเฟรชหน้านี้อีกครั้ง';
+    show('error');
+  }
+});
+
+async function renderPolls(uid) {
+  const list = document.getElementById('poll-list');
+  const polls = await listMyPolls(uid);
+  document.getElementById('poll-empty').hidden = polls.length > 0;
+  list.replaceChildren(...polls.map(p => {
+    const li = document.createElement('li');
+    const a = document.createElement('a');
+    a.className = 'poll-item';
+    a.href = `/vibe-poll.html?id=${encodeURIComponent(p.id)}`;
+    const q = document.createElement('span');
+    q.className = 'q';
+    q.textContent = p.question;
+    const chip = document.createElement('span');
+    chip.className = `chip ${p.status === 'open' ? 'chip-open' : 'chip-closed'}`;
+    chip.innerHTML = '<span class="dot" aria-hidden="true"></span>';
+    chip.append(p.status === 'open' ? 'เปิดรับ' : 'ปิดแล้ว');
+    const meta = document.createElement('span');
+    meta.className = 'meta';
+    meta.textContent = formatThaiDate(p.createdAt?.toDate?.());
+    const go = document.createElement('span');
+    go.className = 'material-symbols-outlined';
+    go.setAttribute('aria-hidden', 'true');
+    go.textContent = 'chevron_right';
+    a.append(q, chip, meta, go);
+    li.appendChild(a);
+    return li;
+  }));
+}
+
+document.getElementById('create-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!currentUser) return;
+  const text = question.value.trim();
+  if (!text) { toast('กรุณาพิมพ์คำถาม', 'error'); question.focus(); return; }
+  if (text.length > QUESTION_MAX) { toast(`คำถามยาวได้ไม่เกิน ${QUESTION_MAX} ตัวอักษร`, 'error'); return; }
+  const btn = document.getElementById('btn-create');
+  btn.disabled = true;
+  try {
+    const id = await createPoll(currentUser.uid, { question: text, maxPerDevice: Number(maxSelect.value) });
+    location.href = `/vibe-poll.html?id=${encodeURIComponent(id)}`;
+  } catch (err) {
+    console.error(err);
+    toast(err?.code === 'permission-denied'
+      ? 'สร้างไม่ได้ — บัญชีนี้ยังไม่มีสิทธิ์ หรือกฎ Firestore ยังไม่อัปเดต'
+      : 'สร้างแบบสอบถามไม่สำเร็จ ลองใหม่อีกครั้ง', 'error');
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>จัดการแบบสอบถาม — คำ · Quick Vibe Poll</title>
+  <meta name="robots" content="noindex" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400,0..1,0&display=swap" rel="stylesheet" />
+  <script>
+    try { var t = localStorage.getItem('ds-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/styles/vibe.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Daddy Secret หน้าแรก">
+        <span class="logo" aria-hidden="true">DS</span>
+        <span><b>Daddy Secret</b><small>คำ · Quick Vibe Poll</small></span>
+      </a>
+      <div class="top-right">
+        <div class="user-chip" id="user-chip"></div>
+        <div class="theme" role="group" aria-label="โหมดการแสดงผล">
+          <button type="button" data-theme-set="light" aria-pressed="false" title="โหมดสว่าง"><span class="material-symbols-outlined" aria-hidden="true">light_mode</span><span class="sr-only">สว่าง</span></button>
+          <button type="button" data-theme-set="dark" aria-pressed="false" title="โหมดมืด"><span class="material-symbols-outlined" aria-hidden="true">dark_mode</span><span class="sr-only">มืด</span></button>
+          <button type="button" data-theme-set="auto" aria-pressed="false" title="ตามการตั้งค่าเครื่อง"><span class="material-symbols-outlined" aria-hidden="true">contrast</span><span class="sr-only">ตามเครื่อง</span></button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="state-loading" class="center-card">
+      <span class="spinner" aria-hidden="true"></span>
+      <p class="muted">กำลังโหลด…</p>
+    </section>
+    <section id="state-signin" class="center-card panel" hidden>
+      <span class="material-symbols-outlined big" aria-hidden="true">login</span>
+      <h1>เข้าสู่ระบบเพื่อจัดการแบบสอบถาม</h1>
+      <button type="button" class="btn btn-primary" id="btn-signin" style="margin-top:12px;">
+        <span class="material-symbols-outlined" aria-hidden="true">login</span>เข้าสู่ระบบด้วย Google
+      </button>
+    </section>
+    <section id="state-message" class="center-card panel" hidden>
+      <span class="material-symbols-outlined big" aria-hidden="true" id="message-icon">lock</span>
+      <h1 id="message-title"></h1>
+      <p class="lead" style="margin:0 auto 18px;" id="message-text"></p>
+      <a class="btn" href="/vibe.html"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>แบบสอบถามของฉัน</a>
+    </section>
+
+    <section id="state-app" hidden>
+      <div class="poll-head">
+        <div style="min-width:0;flex:1;">
+          <a class="back" href="/vibe.html"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>แบบสอบถามทั้งหมด</a>
+          <h1 id="poll-question"></h1>
+          <div class="row small muted">
+            <span class="chip" id="status-chip"></span>
+            <span id="poll-date"></span>
+          </div>
+        </div>
+        <div class="row">
+          <button type="button" class="btn" id="btn-toggle"></button>
+          <button type="button" class="btn btn-primary" id="btn-present">
+            <span class="material-symbols-outlined" aria-hidden="true">present_to_all</span>ขึ้นจอ
+          </button>
+        </div>
+      </div>
+
+      <div class="manage-grid">
+        <div class="stack" style="min-width:0;">
+          <div class="toolbar" role="group" aria-label="รูปแบบการแสดงผล">
+            <div class="seg" id="layout-seg" role="group" aria-label="layout"></div>
+            <label class="opt">สี
+              <select class="select select-sm" id="opt-palette">
+                <option value="vivid">สดใส</option>
+                <option value="mono">โทนเดียว</option>
+                <option value="theme">ตามธีม</option>
+                <option value="sentiment" id="opt-palette-sent" hidden>ตามความรู้สึก</option>
+              </select>
+            </label>
+            <label class="opt">พื้น
+              <select class="select select-sm" id="opt-bg">
+                <option value="dark">มืด</option>
+                <option value="light">สว่าง</option>
+              </select>
+            </label>
+            <label class="opt">จำนวน
+              <select class="select select-sm" id="opt-max"></select>
+            </label>
+            <label class="opt">นับคำ
+              <select class="select select-sm" id="opt-mode">
+                <option value="whole">ทั้งคำตอบ</option>
+                <option value="split">แยกคำ</option>
+              </select>
+            </label>
+            <label class="opt"><input type="checkbox" id="opt-counts" /> แสดงตัวเลข</label>
+          </div>
+
+          <div class="vz-stage-wrap" id="stage-wrap" data-bg="dark">
+            <div class="present-head">
+              <div class="pq" id="present-question"></div>
+              <div class="pc"><b id="present-count">0</b>คำตอบ <span class="chip present-closed">ปิดรับแล้ว</span></div>
+              <button type="button" class="btn btn-sm present-exit" id="btn-exit"><span class="material-symbols-outlined" aria-hidden="true">close_fullscreen</span>ออก</button>
+            </div>
+            <div id="stage"></div>
+            <div class="present-side" id="present-side">
+              <img id="present-qr" alt="QR สำหรับตอบแบบสอบถาม" />
+              <span id="present-url"></span>
+            </div>
+            <div class="present-hint">กด 1–4 เปลี่ยนรูปแบบ · Q ซ่อน/แสดง QR · Esc ออก</div>
+            <div class="popover" id="word-pop" role="dialog" aria-modal="false" aria-labelledby="pop-title" hidden>
+              <div class="pt" id="pop-title"></div>
+              <div class="pm" id="pop-meta"></div>
+              <div class="row">
+                <button type="button" class="btn btn-sm btn-danger" id="pop-hide"><span class="material-symbols-outlined" aria-hidden="true">visibility_off</span>ซ่อนคำนี้</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="pop-cancel">ยกเลิก</button>
+              </div>
+            </div>
+          </div>
+          <p class="small muted" id="stage-note" style="margin:-6px 0 0;"></p>
+
+          <details class="panel">
+            <summary style="cursor:pointer;font-weight:600;">ตารางคำทั้งหมด <span class="muted" id="table-count"></span></summary>
+            <div class="table-scroll" style="margin-top:12px;">
+              <table class="terms-table">
+                <thead><tr><th>คำ / คำตอบ</th><th class="num">จำนวน</th><th class="num">% ผู้ตอบ</th><th><span class="sr-only">ซ่อน</span></th></tr></thead>
+                <tbody id="terms-body"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+
+        <aside class="stack">
+          <div class="panel">
+            <h2><span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>ให้ผู้ตอบสแกน</h2>
+            <div class="share-qr"><img id="qr" alt="QR สำหรับตอบแบบสอบถาม" /></div>
+            <div class="share-link">
+              <input class="input" id="share-url" readonly aria-label="ลิงก์สำหรับผู้ตอบ" />
+              <button type="button" class="btn btn-sm" id="btn-copy" title="คัดลอกลิงก์"><span class="material-symbols-outlined" aria-hidden="true">content_copy</span><span class="sr-only">คัดลอก</span></button>
+            </div>
+            <div class="row" style="margin-top:16px;align-items:flex-end;">
+              <div><div class="big-number" id="count-big">0</div><div class="small muted">คำตอบทั้งหมด</div></div>
+              <span class="spacer"></span>
+              <button type="button" class="btn btn-sm" id="btn-csv"><span class="material-symbols-outlined" aria-hidden="true">download</span>CSV</button>
+            </div>
+            <p class="small muted" id="window-note" hidden></p>
+          </div>
+
+          <div class="panel">
+            <h2><span class="material-symbols-outlined" aria-hidden="true">visibility_off</span>คำที่ซ่อนไว้</h2>
+            <ul class="hidden-list" id="hidden-list"></ul>
+            <p class="small muted" id="hidden-empty">ยังไม่มี — คลิกคำบนจอ หรือกดซ่อนในตาราง</p>
+            <p class="small muted" style="margin:10px 0 0;">คำที่ซ่อนจะซ่อนทุกคำตอบที่เป็นหรือมีคำนี้ออกจากจอ แต่ยังอยู่ในไฟล์ CSV</p>
+          </div>
+
+          <div class="panel" id="sent-panel" hidden>
+            <h2><span class="material-symbols-outlined" aria-hidden="true">psychology</span>วิเคราะห์ความรู้สึก</h2>
+            <p class="small muted" style="margin:-6px 0 12px;">ใช้ Local Engine ที่รันบนเครื่องนี้ ข้อความไม่ถูกส่งไปที่อื่น</p>
+            <div class="engine-status" id="engine-status"><span class="dot" aria-hidden="true"></span><span id="engine-status-text">ยังไม่ได้เชื่อมต่อ</span></div>
+            <p class="small" id="engine-error" style="color:var(--danger);margin:6px 0 0;" hidden></p>
+            <label class="field" style="margin-top:12px;">Key จากหน้าต่าง engine
+              <span class="key-row">
+                <input class="input" id="engine-key" type="password" autocomplete="off" spellcheck="false" />
+                <button type="button" class="btn btn-sm" id="btn-key-show" aria-pressed="false" title="แสดง/ซ่อน key"><span class="material-symbols-outlined" aria-hidden="true">visibility</span><span class="sr-only">แสดง key</span></button>
+              </span>
+            </label>
+            <div class="row" style="margin-top:12px;">
+              <button type="button" class="btn btn-sm" id="btn-engine-test"><span class="material-symbols-outlined" aria-hidden="true">lan</span>ทดสอบ</button>
+              <button type="button" class="btn btn-sm btn-primary" id="btn-analyze"><span class="material-symbols-outlined" aria-hidden="true">auto_awesome</span>วิเคราะห์คำตอบ</button>
+              <span class="small muted" id="analyze-progress"></span>
+            </div>
+            <label class="opt" style="margin-top:12px;"><input type="checkbox" id="opt-auto" /> วิเคราะห์คำตอบใหม่อัตโนมัติ</label>
+            <p class="small muted" id="auto-status" style="margin:4px 0 0;"></p>
+
+            <div id="sent-results" hidden style="margin-top:16px;">
+              <p class="small muted" id="sent-summary" style="margin:0;"></p>
+              <p class="small" id="sent-stale" style="margin:4px 0 0;color:var(--primary);" hidden></p>
+              <div class="sent-bar" id="sent-bar" role="img"></div>
+              <div class="sent-legend" id="sent-legend"></div>
+              <ul class="sent-list" id="sent-list"></ul>
+            </div>
+            <p class="small muted" style="margin:12px 0 0;">ผลเป็นค่าประมาณจากคำในพจนานุกรมของ engine (รู้จักคำที่ใช้บ่อย แต่ยังไม่เข้าใจคำสแลงหรือการประชด และอาจจับคำผิดในคำที่ไม่รู้จัก) ใช้ประกอบการอ่านคำตอบ ไม่ใช่คะแนนที่ผู้ตอบให้</p>
+          </div>
+
+          <div class="panel">
+            <h2><span class="material-symbols-outlined" aria-hidden="true">delete</span>ลบแบบสอบถาม</h2>
+            <p class="small muted" style="margin-top:-6px;">ลบคำถามและคำตอบทั้งหมดถาวร ควร export CSV เก็บไว้ก่อน</p>
+            <button type="button" class="btn btn-sm btn-danger" id="btn-delete"><span class="material-symbols-outlined" aria-hidden="true">delete_forever</span>ลบแบบสอบถามนี้</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap"><span>© <span id="yr">2026</span> Daddy Secret</span><span>daddysecret.site</span></div>
+  </footer>
+
+<script type="module">
+import { toDataURL } from 'https://cdn.jsdelivr.net/npm/qrcode@1.5.3/+esm';
+import { subscribe } from '/js/auth-state.js';
+import { signInWithGoogle, signOutUser } from '/js/firebase-config.js';
+import {
+  loadAccess, getPoll, watchPoll, watchResponses, watchSettings, watchAnalysis, saveSettings, saveAnalysis,
+  setPollStatus, deletePoll, answerUrl, qrUrl, normalizeLayout, DEFAULT_LAYOUT, RESPONSE_WINDOW, WORD_LIMITS
+} from '/js/vibe.js';
+import { createStage, buildModel, toCsv, LAYOUTS, SENTIMENT_TH } from '/js/vibe-cloud.js';
+import { engineHealth, analyzeSentiment, getEngineKey, setEngineKey, EngineError } from '/js/local-engine.js';
+import { initThemeSwitch, toast, renderUserChip, formatThaiDate } from '/js/vibe-ui.js';
+
+const $ = (id) => document.getElementById(id);
+$('yr').textContent = new Date().getFullYear();
+initThemeSwitch();
+
+const pollId = new URLSearchParams(location.search).get('id') || '';
+const state = {
+  user: null, access: null, poll: null,
+  responses: [], responsesLoaded: false,
+  hiddenWords: [], layout: normalizeLayout(DEFAULT_LAYOUT),
+  analysis: null, model: null, sentFilter: 'negative',
+};
+let unsubs = [];
+let saveTimer = 0;
+
+function show(which) {
+  ['loading', 'signin', 'message', 'app'].forEach(s => { $(`state-${s}`).hidden = s !== which; });
+}
+function message(icon, title, text) {
+  $('message-icon').textContent = icon;
+  $('message-title').textContent = title;
+  $('message-text').textContent = text;
+  show('message');
+}
+function stopWatching() { unsubs.forEach(u => u()); unsubs = []; }
+
+$('btn-signin').addEventListener('click', async () => {
+  try { await signInWithGoogle(); } catch (e) {
+    if (e?.code !== 'auth/popup-closed-by-user') toast('เข้าสู่ระบบไม่สำเร็จ', 'error');
+  }
+});
+
+// ---------- stage ----------
+const stage = createStage($('stage'), { onPick: openPopover });
+const sentimentAvailable = () => !!(state.access?.engine && state.analysis?.labels);
+function effectiveLayout() {
+  const l = { ...state.layout };
+  if (l.palette === 'sentiment' && !sentimentAvailable()) l.palette = 'vivid';
+  return l;
+}
+
+let renderQueued = false;
+function render() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => {
+    renderQueued = false;
+    const layout = effectiveLayout();
+    const labels = state.access?.engine ? state.analysis?.labels || null : null;
+    state.model = buildModel(state.responses, { wordMode: layout.wordMode, hiddenWords: state.hiddenWords, labels });
+    $('stage-wrap').dataset.bg = layout.background;
+    stage.render(state.model, layout);
+    renderCounts();
+    renderToolbar(layout);
+    renderHidden();
+    renderTable();
+    renderSentiment();
+  });
+}
+
+function renderCounts() {
+  const total = state.responses.length;
+  $('count-big').textContent = total.toLocaleString('th-TH');
+  $('present-count').textContent = total.toLocaleString('th-TH');
+  const m = state.model;
+  const hidden = m.hiddenIds.size;
+  const unit = state.layout.wordMode === 'split' ? 'คำ' : 'คำตอบที่ไม่ซ้ำ';
+  $('stage-note').textContent = total
+    ? `แสดงจาก ${m.totalVisible.toLocaleString('th-TH')} คำตอบ · ${m.terms.length.toLocaleString('th-TH')} ${unit}${hidden ? ` · ซ่อนอยู่ ${hidden} คำตอบ` : ''} · คลิกคำเพื่อซ่อน`
+    : '';
+  const note = $('window-note');
+  note.hidden = total < RESPONSE_WINDOW;
+  note.textContent = `แสดงผลจาก ${RESPONSE_WINDOW.toLocaleString('th-TH')} คำตอบล่าสุด`;
+}
+
+function renderToolbar(layout) {
+  document.querySelectorAll('#layout-seg button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.layout === layout.type)));
+  $('opt-palette-sent').hidden = !sentimentAvailable();
+  $('opt-palette').value = layout.palette;
+  $('opt-bg').value = layout.background;
+  $('opt-max').value = String(layout.maxWords);
+  $('opt-mode').value = layout.wordMode;
+  $('opt-counts').checked = layout.showCounts;
+}
+
+LAYOUTS.forEach((l, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.dataset.layout = l.id;
+  b.title = `${l.label} (กด ${i + 1} ตอนขึ้นจอ)`;
+  b.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${l.icon}</span>`;
+  b.append(l.label);
+  b.addEventListener('click', () => updateLayout({ type: l.id }));
+  $('layout-seg').appendChild(b);
+});
+$('opt-palette').addEventListener('change', e => updateLayout({ palette: e.target.value }));
+$('opt-bg').addEventListener('change', e => updateLayout({ background: e.target.value }));
+for (const n of WORD_LIMITS) $('opt-max').add(new Option(String(n), String(n)));
+$('opt-max').addEventListener('change', e => updateLayout({ maxWords: Number(e.target.value) }));
+$('opt-mode').addEventListener('change', e => updateLayout({ wordMode: e.target.value }));
+$('opt-counts').addEventListener('change', e => updateLayout({ showCounts: e.target.checked }));
+
+function persistSettings(delay = 500) {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try {
+      await saveSettings(pollId, { hiddenWords: state.hiddenWords, layout: state.layout });
+    } catch (e) {
+      console.error(e);
+      toast('บันทึกการตั้งค่าไม่สำเร็จ', 'error');
+    } finally {
+      saveTimer = 0;
+    }
+  }, delay);
+}
+function updateLayout(patch) {
+  state.layout = normalizeLayout({ ...state.layout, ...patch });
+  render();
+  persistSettings();
+}
+
+// ---------- hide words ----------
+let popTarget = null;
+function openPopover(info) {
+  popTarget = info;
+  $('pop-title').textContent = `“${info.label}”`;
+  $('pop-meta').textContent = `${info.count} คำตอบ — ซ่อนแล้วจะไม่ขึ้นบนจอ`;
+  const pop = $('word-pop');
+  pop.hidden = false;
+  const w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = `${Math.max(8, Math.min(info.x - w / 2, innerWidth - w - 8))}px`;
+  pop.style.top = `${info.y + h + 16 > innerHeight ? Math.max(8, info.y - h - 12) : info.y + 12}px`;
+  $('pop-hide').focus();
+}
+function closePopover() { $('word-pop').hidden = true; popTarget = null; }
+$('pop-cancel').addEventListener('click', closePopover);
+$('pop-hide').addEventListener('click', () => { if (popTarget) hideWord(popTarget.key); closePopover(); });
+document.addEventListener('pointerdown', e => {
+  if (!$('word-pop').hidden && !e.target.closest('#word-pop') && !e.target.closest('.vz-mark')) closePopover();
+});
+
+function hideWord(key) {
+  if (!key || state.hiddenWords.includes(key)) return;
+  if (state.hiddenWords.length >= 500) { toast('ซ่อนได้สูงสุด 500 คำ', 'error'); return; }
+  state.hiddenWords = [...state.hiddenWords, key];
+  render();
+  persistSettings(0);
+}
+function unhideWord(key) {
+  state.hiddenWords = state.hiddenWords.filter(w => w !== key);
+  render();
+  persistSettings(0);
+}
+
+function renderHidden() {
+  const list = $('hidden-list');
+  $('hidden-empty').hidden = state.hiddenWords.length > 0;
+  list.replaceChildren(...state.hiddenWords.map(key => {
+    const li = document.createElement('li');
+    const span = document.createElement('span');
+    span.textContent = key;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn-sm btn-ghost';
+    b.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">visibility</span>แสดง';
+    b.addEventListener('click', () => unhideWord(key));
+    li.append(span, b);
+    return li;
+  }));
+}
+
+function renderTable() {
+  const terms = state.model.terms;
+  const total = state.model.totalVisible;
+  $('table-count').textContent = `(${terms.length.toLocaleString('th-TH')})`;
+  const rows = terms.slice(0, 300).map(t => {
+    const tr = document.createElement('tr');
+    const term = document.createElement('td');
+    term.className = 'term';
+    term.textContent = t.label;
+    const n = document.createElement('td');
+    n.className = 'num';
+    n.textContent = t.count;
+    const pct = document.createElement('td');
+    pct.className = 'num';
+    pct.textContent = total ? `${Math.round((t.count / total) * 100)}%` : '–';
+    const act = document.createElement('td');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'btn btn-sm btn-ghost';
+    b.title = 'ซ่อนคำนี้';
+    b.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">visibility_off</span><span class="sr-only">ซ่อน</span>';
+    b.addEventListener('click', () => hideWord(t.key));
+    act.appendChild(b);
+    tr.append(term, n, pct, act);
+    return tr;
+  });
+  $('terms-body').replaceChildren(...rows);
+}
+
+// ---------- share ----------
+async function renderShare() {
+  const url = answerUrl(pollId);
+  $('share-url').value = url;
+  $('present-url').textContent = url.replace(/^https?:\/\//, '');
+  try {
+    // margin 4 = the 4-module quiet zone phone scanners expect; pure black on white
+    const png = await toDataURL(qrUrl(pollId), { margin: 4, width: 560, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } });
+    $('qr').src = png;
+    $('present-qr').src = png;
+  } catch (e) {
+    console.error(e);
+    toast('สร้าง QR ไม่สำเร็จ ใช้ลิงก์แทนได้', 'error');
+  }
+}
+$('btn-copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('share-url').value); toast('คัดลอกลิงก์แล้ว'); }
+  catch (e) { $('share-url').select(); }
+});
+
+// ---------- poll header + status ----------
+function renderPoll() {
+  const p = state.poll;
+  $('poll-question').textContent = p.question;
+  $('present-question').textContent = p.question;
+  document.title = `${p.question} — คำ · Quick Vibe Poll`;
+  const open = p.status === 'open';
+  const chip = $('status-chip');
+  chip.className = `chip ${open ? 'chip-open' : 'chip-closed'}`;
+  chip.innerHTML = '<span class="dot" aria-hidden="true"></span>';
+  chip.append(open ? 'เปิดรับคำตอบ' : 'ปิดรับคำตอบแล้ว');
+  $('poll-date').textContent = `สร้างเมื่อ ${formatThaiDate(p.createdAt?.toDate?.())} · ตอบได้สูงสุด ${p.maxPerDevice} ครั้งต่อเครื่อง`;
+  const toggle = $('btn-toggle');
+  toggle.innerHTML = `<span class="material-symbols-outlined" aria-hidden="true">${open ? 'pause_circle' : 'play_circle'}</span>`;
+  toggle.append(open ? 'ปิดรับคำตอบ' : 'เปิดรับคำตอบอีกครั้ง');
+  $('stage-wrap').classList.toggle('is-closed', !open);
+}
+$('btn-toggle').addEventListener('click', async () => {
+  const btn = $('btn-toggle');
+  btn.disabled = true;
+  try {
+    const next = state.poll.status === 'open' ? 'closed' : 'open';
+    await setPollStatus(pollId, next);
+    toast(next === 'open' ? 'เปิดรับคำตอบแล้ว' : 'ปิดรับคำตอบแล้ว');
+  } catch (e) {
+    console.error(e);
+    toast('เปลี่ยนสถานะไม่สำเร็จ', 'error');
+  } finally { btn.disabled = false; }
+});
+
+// ---------- present (fullscreen) ----------
+const wrap = $('stage-wrap');
+const presenting = () => document.fullscreenElement === wrap || wrap.classList.contains('is-presenting');
+async function enterPresent() {
+  closePopover();
+  if (wrap.requestFullscreen) {
+    try { await wrap.requestFullscreen({ navigationUI: 'hide' }); return; } catch (e) { /* fall through */ }
+  }
+  wrap.classList.add('is-presenting');
+  document.body.style.overflow = 'hidden';
+}
+function exitPresent() {
+  if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  wrap.classList.remove('is-presenting');
+  document.body.style.overflow = '';
+}
+$('btn-present').addEventListener('click', enterPresent);
+$('btn-exit').addEventListener('click', exitPresent);
+document.addEventListener('keydown', e => {
+  if (!presenting() || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.('input, select, textarea')) return;
+  // e.code, not e.key: with a Thai keyboard layout the 1–4 and Q keys type Thai characters.
+  const digit = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+  const n = digit ? Number(digit[1]) : 0;
+  if (n >= 1 && n <= LAYOUTS.length) { updateLayout({ type: LAYOUTS[n - 1].id }); e.preventDefault(); }
+  else if (e.code === 'KeyQ') { $('present-side').classList.toggle('is-off'); e.preventDefault(); }
+  else if (e.key === 'Escape') { if ($('word-pop').hidden) exitPresent(); else closePopover(); }
+});
+
+// ---------- CSV ----------
+$('btn-csv').addEventListener('click', () => {
+  if (!state.responses.length) { toast('ยังไม่มีคำตอบให้ดาวน์โหลด'); return; }
+  const labels = state.access?.engine ? state.analysis?.labels || null : null;
+  const csv = toCsv(state.responses, { labels, hiddenIds: state.model?.hiddenIds || new Set() });
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  const d = new Date();
+  a.href = URL.createObjectURL(blob);
+  a.download = `quick-vibe-poll-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}-${pollId.slice(0, 6)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+
+// ---------- delete ----------
+$('btn-delete').addEventListener('click', async () => {
+  if (!confirm(`ลบแบบสอบถาม "${state.poll.question}" และคำตอบทั้งหมด ${state.responses.length} รายการ?\nลบแล้วกู้คืนไม่ได้`)) return;
+  const btn = $('btn-delete');
+  btn.disabled = true;
+  stopWatching();
+  try {
+    await deletePoll(pollId);
+    location.href = '/vibe.html';
+  } catch (e) {
+    console.error(e);
+    toast('ลบไม่สำเร็จ ลองใหม่อีกครั้ง', 'error');
+    btn.disabled = false;
+    startWatching();
+  }
+});
+
+// ---------- sentiment (Local Engine) ----------
+const keyInput = $('engine-key');
+keyInput.value = getEngineKey();
+keyInput.addEventListener('input', () => setEngineKey(keyInput.value));
+$('btn-key-show').addEventListener('click', () => {
+  const showing = keyInput.type === 'text';
+  keyInput.type = showing ? 'password' : 'text';
+  $('btn-key-show').setAttribute('aria-pressed', String(!showing));
+});
+
+function engineState(kind, text, error = '') {
+  const el = $('engine-status');
+  el.classList.toggle('is-ok', kind === 'ok');
+  el.classList.toggle('is-error', kind === 'error');
+  $('engine-status-text').textContent = text;
+  $('engine-error').hidden = !error;
+  $('engine-error').textContent = error;
+}
+
+$('btn-engine-test').addEventListener('click', async () => {
+  engineState('', 'กำลังเชื่อมต่อ…');
+  try {
+    const h = await engineHealth();
+    engineState('ok', `เชื่อมต่อแล้ว · engine ${h.version}`);
+  } catch (e) {
+    engineState('error', 'เชื่อมต่อไม่ได้', e.message);
+  }
+});
+
+// The button re-analyzes everything. Auto mode (below) only sends answers that have no label yet,
+// and falls back to a full re-analysis when the engine version changed since the stored result.
+const SENT_KEYS = ['positive', 'negative', 'mixed', 'neutral'];
+function tally(labels) {
+  const counts = { positive: 0, negative: 0, mixed: 0, neutral: 0 };
+  for (const label of Object.values(labels)) if (counts[label] !== undefined) counts[label]++;
+  return counts;
+}
+function absorb(results, labels, matched) {
+  for (const [rid, r] of results) {
+    labels[rid] = SENT_KEYS.includes(r.label) ? r.label : 'neutral';
+    if (Array.isArray(r.matched_terms) && r.matched_terms.length) matched[rid] = r.matched_terms.slice(0, 6).map(String);
+    else delete matched[rid];
+  }
+}
+
+let analyzing = false;
+async function analyze({ auto }) {
+  if (analyzing) return false;
+  analyzing = true;
+  const btn = $('btn-analyze');
+  btn.disabled = true;
+  const progress = $('analyze-progress');
+  const show = (done, total) => { progress.textContent = `${auto ? 'อัตโนมัติ ' : ''}${done}/${total}`; };
+  try {
+    const key = keyInput.value.trim();
+    const all = state.responses.map(r => ({ id: r.id, text: r.text }));
+    const base = auto ? state.analysis : null;
+    const baseLabels = base?.labels || {};
+    const todo = auto ? all.filter(r => !baseLabels[r.id]) : all;
+    if (!todo.length) return true;
+    let { version, results } = await analyzeSentiment(todo, key, show);
+    let labels = {}, matched = {};
+    if (base && String(version || '') === String(base.engineVersion || '')) {
+      labels = { ...baseLabels };
+      matched = { ...(base.matched || {}) };
+    } else if (base) {
+      // engine was updated: older labels came from other rules, so label everything again
+      ({ version, results } = await analyzeSentiment(all, key, show));
+    }
+    absorb(results, labels, matched);
+    // an answer the engine skipped must not stay "new" forever (auto mode would keep retrying it)
+    for (const r of all) if (!labels[r.id]) labels[r.id] = 'neutral';
+    await saveAnalysis(pollId, { engineVersion: String(version || ''), total: Object.keys(labels).length, counts: tally(labels), labels, matched });
+    engineState('ok', `เชื่อมต่อแล้ว · engine ${version}`);
+    if (!auto) toast(`วิเคราะห์ ${results.size} คำตอบแล้ว`);
+    autoPaused = '';
+    return true;
+  } catch (e) {
+    console.error(e);
+    if (e instanceof EngineError) {
+      engineState('error', 'วิเคราะห์ไม่สำเร็จ', e.message);
+      autoPaused = e.code === 'bad_key' ? 'key ไม่ถูกต้อง' : e.code === 'unreachable' ? 'เชื่อมต่อ engine ไม่ได้' : 'engine ตอบกลับผิดพลาด';
+    } else {
+      autoPaused = e?.code === 'permission-denied' ? 'บัญชีนี้ไม่มีสิทธิ์ Local Engine' : 'บันทึกผลวิเคราะห์ไม่สำเร็จ';
+      if (!auto) toast(e?.code === 'permission-denied' ? 'บันทึกผลไม่ได้ — บัญชีนี้ไม่มีสิทธิ์ Local Engine' : 'บันทึกผลวิเคราะห์ไม่สำเร็จ', 'error');
+    }
+    return false;
+  } finally {
+    analyzing = false;
+    btn.disabled = false;
+    progress.textContent = '';
+    renderAutoStatus();
+    scheduleAuto();
+  }
+}
+
+$('btn-analyze').addEventListener('click', async () => {
+  if (!state.responses.length) { toast('ยังไม่มีคำตอบให้วิเคราะห์'); return; }
+  autoPaused = '';
+  await analyze({ auto: false });
+});
+
+// ---- auto-analyze new answers ----
+const AUTO_STORE = 'qvp-auto-analyze';
+let autoOn = (() => { try { return localStorage.getItem(AUTO_STORE) !== '0'; } catch (e) { return true; } })();
+let autoPaused = '';   // why auto mode stopped (engine closed, wrong key, ...); cleared by a manual action
+let autoTimer = 0;
+$('opt-auto').checked = autoOn;
+$('opt-auto').addEventListener('change', e => {
+  autoOn = e.target.checked;
+  try { localStorage.setItem(AUTO_STORE, autoOn ? '1' : '0'); } catch (err) { /* private mode */ }
+  autoPaused = '';
+  renderAutoStatus();
+  scheduleAuto();
+});
+keyInput.addEventListener('input', () => { autoPaused = ''; renderAutoStatus(); scheduleAuto(); });
+
+const pendingCount = () => {
+  const labels = state.analysis?.labels;
+  return labels ? state.responses.filter(r => !labels[r.id]).length : 0;
+};
+function renderAutoStatus() {
+  const el = $('auto-status');
+  const fresh = pendingCount();
+  const banner = $('sent-stale');
+  banner.hidden = !state.analysis || !fresh;
+  banner.textContent = autoOn && !autoPaused
+    ? `มีคำตอบใหม่ ${fresh} รายการ — กำลังจะวิเคราะห์ให้อัตโนมัติ`
+    : `มีคำตอบใหม่ ${fresh} รายการที่ยังไม่ได้วิเคราะห์ — กด "วิเคราะห์คำตอบ" อีกครั้ง`;
+  if (!autoOn) { el.textContent = ''; return; }
+  if (!state.analysis) { el.textContent = 'กด "วิเคราะห์คำตอบ" ครั้งแรกก่อน จากนั้นคำตอบใหม่จะถูกวิเคราะห์ให้เอง'; return; }
+  if (autoPaused) { el.textContent = `หยุดวิเคราะห์อัตโนมัติ (${autoPaused}) — แก้ปัญหาแล้วกด "วิเคราะห์คำตอบ" เพื่อเริ่มใหม่`; return; }
+  el.textContent = analyzing ? 'กำลังวิเคราะห์คำตอบใหม่…' : fresh ? `มีคำตอบใหม่ ${fresh} รายการ จะวิเคราะห์ในอีกสักครู่` : 'วิเคราะห์ครบทุกคำตอบแล้ว · คำตอบใหม่จะถูกวิเคราะห์ให้เอง';
+}
+function scheduleAuto() {
+  if (autoTimer || !autoOn || autoPaused || analyzing) return;
+  if (!state.access?.engine || !state.analysis || !keyInput.value.trim() || !pendingCount()) return;
+  // wait a few seconds so a burst of answers goes to the engine in one batch
+  autoTimer = setTimeout(async () => {
+    autoTimer = 0;
+    if (!autoOn || autoPaused || analyzing || !pendingCount()) return;
+    await analyze({ auto: true });
+  }, 4000);
+}
+
+const SENT_ORDER = [['positive', 'pos'], ['mixed', 'mix'], ['neutral', 'neu'], ['negative', 'neg']];
+function renderSentiment() {
+  const a = state.analysis;
+  $('sent-results').hidden = !a;
+  if (!a) { renderAutoStatus(); return; }
+  const counts = a.counts || {};
+  const total = SENT_ORDER.reduce((s, [k]) => s + (counts[k] || 0), 0);
+  const when = a.analyzedAt?.toDate?.();
+  $('sent-summary').textContent = `วิเคราะห์ ${total.toLocaleString('th-TH')} คำตอบ${when ? ` · ${when.toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' })}` : ''}${a.engineVersion ? ` · engine ${a.engineVersion}` : ''}`;
+  const labels = a.labels || {};
+  renderAutoStatus();
+  scheduleAuto();
+
+  const bar = $('sent-bar');
+  bar.replaceChildren(...SENT_ORDER.filter(([k]) => counts[k]).map(([k, cls]) => {
+    const seg = document.createElement('span');
+    seg.className = `sw-${cls}`;
+    seg.style.flexGrow = counts[k];
+    seg.title = `${SENTIMENT_TH[k]} ${counts[k]}`;
+    return seg;
+  }));
+  bar.setAttribute('aria-label', SENT_ORDER.map(([k]) => `${SENTIMENT_TH[k]} ${counts[k] || 0}`).join(', '));
+
+  const legend = $('sent-legend');
+  legend.replaceChildren(...SENT_ORDER.map(([k, cls]) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(state.sentFilter === k));
+    const sw = document.createElement('i');
+    sw.className = `sw-${cls}`;
+    const n = document.createElement('b');
+    n.textContent = `${counts[k] || 0} · ${total ? Math.round(((counts[k] || 0) / total) * 100) : 0}%`;
+    b.append(sw, SENTIMENT_TH[k], n);
+    b.addEventListener('click', () => { state.sentFilter = k; renderSentiment(); });
+    return b;
+  }));
+
+  const matched = a.matched || {};
+  const items = state.responses.filter(r => labels[r.id] === state.sentFilter).slice(0, 100);
+  $('sent-list').replaceChildren(...(items.length ? items.map(r => {
+    const li = document.createElement('li');
+    li.append(r.text);
+    if (matched[r.id]?.length) {
+      const s = document.createElement('small');
+      s.textContent = `คำที่พบ: ${matched[r.id].join(', ')}`;
+      li.appendChild(s);
+    }
+    return li;
+  }) : [Object.assign(document.createElement('li'), { textContent: `ไม่มีคำตอบที่เป็น "${SENTIMENT_TH[state.sentFilter]}"` })]));
+}
+
+// ---------- data ----------
+function watchError(what) {
+  return (e) => {
+    console.error(what, e);
+    if (e?.code === 'permission-denied') {
+      stopWatching();
+      message('lock', 'เปิดแบบสอบถามนี้ไม่ได้', 'บัญชีนี้ไม่มีสิทธิ์ดูแบบสอบถามนี้ หรือกฎ Firestore ยังไม่อัปเดต');
+    } else {
+      toast('การเชื่อมต่อข้อมูลสดขัดข้อง กำลังลองใหม่…', 'error');
+    }
+  };
+}
+
+function startWatching() {
+  stopWatching();
+  unsubs.push(watchPoll(pollId, p => {
+    if (!p) { stopWatching(); message('search_off', 'ไม่พบแบบสอบถามนี้', 'อาจถูกลบไปแล้ว'); return; }
+    state.poll = p;
+    renderPoll();
+  }, watchError('poll')));
+  unsubs.push(watchResponses(pollId, list => {
+    state.responses = list;
+    state.responsesLoaded = true;
+    render();
+  }, watchError('responses')));
+  unsubs.push(watchSettings(pollId, s => {
+    if (saveTimer) return; // a local edit is about to be saved; don't let the echo undo it
+    state.hiddenWords = s.hiddenWords;
+    state.layout = s.layout;
+    render();
+  }, watchError('settings')));
+  if (state.access.engine) {
+    $('sent-panel').hidden = false;
+    unsubs.push(watchAnalysis(pollId, a => { state.analysis = a; render(); }, watchError('analysis')));
+  }
+}
+
+subscribe(async (user) => {
+  stopWatching();
+  state.user = user;
+  renderUserChip($('user-chip'), user, async () => { await signOutUser(); });
+  if (!user) { show('signin'); return; }
+  if (!pollId) { message('search_off', 'ไม่พบแบบสอบถาม', 'ลิงก์ไม่ครบ'); return; }
+  show('loading');
+  try {
+    state.access = await loadAccess(user.uid);
+    if (state.user !== user) return;
+    if (!state.access.poll) {
+      message('lock', 'ยังไม่ได้รับสิทธิ์ใช้บริการนี้', 'ติดต่อแอดมินเพื่อขอสิทธิ์ Quick Vibe Poll');
+      return;
+    }
+    const poll = await getPoll(pollId);
+    if (!poll || (poll.ownerUid !== user.uid && !state.access.admin)) {
+      message('search_off', 'ไม่พบแบบสอบถามนี้', 'อาจถูกลบไปแล้ว หรือเป็นของบัญชีอื่น');
+      return;
+    }
+    state.poll = poll;
+    show('app');
+    renderPoll();
+    renderShare();
+    render();
+    startWatching();
+  } catch (e) {
+    console.error(e);
+    message('error', 'โหลดข้อมูลไม่สำเร็จ', 'ลองรีเฟรชหน้านี้อีกครั้ง');
+  }
+});
+</script>
+</body>
+</html>

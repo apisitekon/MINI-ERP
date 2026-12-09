@@ -33,6 +33,15 @@
     .user-meta-row:last-child { border-bottom: none; }
     .user-meta-row span:first-child { color: var(--color-secondary); }
     .user-meta-row span:last-child { font-weight: 600; color: var(--color-on-surface); }
+
+    .access-title { margin-top: 32px; }
+    .access-row { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; cursor: pointer; }
+    .access-row + .access-row { border-top: 1px dashed var(--color-workspace-border); }
+    .access-row input { width: 18px; height: 18px; margin-top: 3px; accent-color: var(--color-primary); flex-shrink: 0; }
+    .access-row b { display: block; font-size: 15px; color: var(--color-on-surface); }
+    .access-row small { display: block; font-size: 13px; color: var(--color-secondary); }
+    .access-row.is-disabled { cursor: not-allowed; opacity: .55; }
+    .access-note { font-size: 13px; color: var(--color-secondary); margin: 4px 0 0; }
   </style>
 </head>
 <body>
@@ -132,6 +141,26 @@
               บันทึก
             </button>
           </div>
+
+          <div class="settings-card-title access-title">
+            <span class="material-symbols-outlined text-primary">key</span>
+            สิทธิ์บริการ
+          </div>
+          <label class="access-row">
+            <input type="checkbox" id="f-vibe-poll" onchange="onVibePollChange()" />
+            <span><b>Quick Vibe Poll</b><small>สร้างแบบสอบถาม word cloud และดูคำตอบ</small></span>
+          </label>
+          <label class="access-row" id="row-vibe-engine">
+            <input type="checkbox" id="f-vibe-engine" />
+            <span><b>Local Engine</b><small>วิเคราะห์ความรู้สึกของคำตอบด้วย engine ที่ติดตั้งบนเครื่องของผู้ใช้เอง (ต้องมีสิทธิ์ Quick Vibe Poll ก่อน)</small></span>
+          </label>
+          <p class="access-note" id="access-admin-note" style="display:none;">ผู้ใช้นี้เป็นแอดมิน จึงใช้ได้ทุกบริการอยู่แล้ว</p>
+          <div style="margin-top:16px;text-align:right;">
+            <button class="btn btn-primary" id="btn-save-access" onclick="saveAccess()">
+              <span class="material-symbols-outlined" style="font-size:18px;">save</span>
+              บันทึกสิทธิ์
+            </button>
+          </div>
         </div>
 
       </div>
@@ -147,7 +176,7 @@ import './js/router.js';
 import { registerCleanup, currentGeneration, isCurrent } from './js/router.js';
 import { subscribe } from './js/auth-state.js';
 import { requireAuth, signOutUser, showToast, renderNav, navigate, getCachedIsAdmin } from './js/app.js';
-import { isAdmin, findUserByEmail, updateUserPlan, PLANS, getBusinesses, businessLimitFor } from './js/firebase-config.js';
+import { isAdmin, findUserByEmail, updateUserPlan, updateUserServices, PLANS, getBusinesses, businessLimitFor } from './js/firebase-config.js';
 
 window.navigate = navigate;
 
@@ -193,8 +222,10 @@ window.searchUser = async function() {
       foundUser = null;
       return;
     }
-    foundUser = user;
-    renderResult(user);
+    let targetIsAdmin = false;
+    try { targetIsAdmin = await isAdmin(user.uid); } catch (e) { /* treat as non-admin */ }
+    foundUser = { ...user, isAdmin: targetIsAdmin };
+    renderResult(foundUser);
   } catch (e) {
     console.error(e);
     showToast('เกิดข้อผิดพลาดในการค้นหา', 'error');
@@ -215,7 +246,41 @@ function renderResult(u) {
   document.getElementById('f-customer-limit').value = u.customerLimit ?? PLANS.free.customerLimit;
   document.getElementById('f-product-limit').value = u.productLimit ?? PLANS.free.productLimit;
   document.getElementById('f-business-limit').value = businessLimitFor(u);
+
+  document.getElementById('f-vibe-poll').checked = u.vibePoll === true;
+  document.getElementById('f-vibe-engine').checked = u.vibePoll === true && u.vibeEngine === true;
+  document.getElementById('access-admin-note').style.display = u.isAdmin ? 'block' : 'none';
+  syncEngineCheckbox();
 }
+
+// Local Engine access only makes sense on top of Quick Vibe Poll access.
+function syncEngineCheckbox() {
+  const poll = document.getElementById('f-vibe-poll').checked;
+  const engine = document.getElementById('f-vibe-engine');
+  engine.disabled = !poll;
+  if (!poll) engine.checked = false;
+  document.getElementById('row-vibe-engine').classList.toggle('is-disabled', !poll);
+}
+window.onVibePollChange = syncEngineCheckbox;
+
+window.saveAccess = async function() {
+  if (!foundUser) return;
+  const btn = document.getElementById('btn-save-access');
+  btn.disabled = true;
+  try {
+    const vibePoll = document.getElementById('f-vibe-poll').checked;
+    const vibeEngine = vibePoll && document.getElementById('f-vibe-engine').checked;
+    await updateUserServices(foundUser.uid, { vibePoll, vibeEngine });
+    showToast('✅ บันทึกสิทธิ์บริการเรียบร้อยแล้ว');
+    foundUser = { ...foundUser, vibePoll, vibeEngine };
+    renderResult(foundUser);
+  } catch (e) {
+    console.error(e);
+    showToast('เกิดข้อผิดพลาดในการบันทึกสิทธิ์', 'error');
+  } finally {
+    btn.disabled = false;
+  }
+};
 
 window.onPlanSelectChange = function() {
   const plan = document.getElementById('f-plan').value;
