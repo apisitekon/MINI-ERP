@@ -228,6 +228,9 @@ footer.foot .wrap { display: flex; justify-content: space-between; gap: 8px; fle
   --vz-mono: #1b64be; --vz-theme: #c2410c; --vz-bar: #257de0;
   --vz-pos: #1b64be; --vz-neg: #c4302f; --vz-neu: #666666;
 }
+/* fullscreen shortcut under the cloud (outside the stage, so it never covers a word) */
+.stage-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: -6px; }
+.stage-foot .btn { flex: none; }
 .vz-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--vz-ink-2); padding: 24px; font-size: 18px; }
 .vz-empty .material-symbols-outlined { font-size: 44px; display: block; margin: 0 auto 8px; }
 

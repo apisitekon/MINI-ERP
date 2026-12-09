@@ -120,7 +120,12 @@
               </div>
             </div>
           </div>
-          <p class="small muted" id="stage-note" style="margin:-6px 0 0;"></p>
+          <div class="stage-foot">
+            <p class="small muted" id="stage-note" style="margin:0;"></p>
+            <button type="button" class="btn btn-sm" id="btn-stage-full" title="แสดง word cloud เต็มจอ พร้อม QR และจำนวนคำตอบ">
+              <span class="material-symbols-outlined" aria-hidden="true">fullscreen</span>เต็มจอ
+            </button>
+          </div>
 
           <details class="panel">
             <summary style="cursor:pointer;font-weight:600;">ตารางคำทั้งหมด <span class="muted" id="table-count"></span></summary>
@@ -477,6 +482,7 @@ function exitPresent() {
   document.body.style.overflow = '';
 }
 $('btn-present').addEventListener('click', enterPresent);
+$('btn-stage-full').addEventListener('click', enterPresent);
 $('btn-exit').addEventListener('click', exitPresent);
 document.addEventListener('keydown', e => {
   if (!presenting() || e.ctrlKey || e.metaKey || e.altKey) return;
