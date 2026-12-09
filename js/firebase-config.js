@@ -408,6 +408,24 @@ export async function updateUserPlan(uid, { plan, customerLimit, productLimit, b
   cacheClear();
 }
 
+// --- Service access (Quick Vibe Poll) ---
+// users/{uid}.vibePoll lets a member create polls; .vibeEngine additionally unlocks the
+// Local Engine sentiment panel. Admins always have both. Only an admin can set these —
+// firestore.rules rejects a member granting either flag to themselves.
+export function vibeAccess(profile, admin) {
+  const poll = !!admin || profile?.vibePoll === true;
+  const engine = !!admin || (poll && profile?.vibeEngine === true);
+  return { poll, engine };
+}
+
+export async function updateUserServices(uid, { vibePoll, vibeEngine }) {
+  await setDoc(doc(db, 'users', uid), {
+    vibePoll: !!vibePoll,
+    vibeEngine: !!vibePoll && !!vibeEngine,
+  }, { merge: true });
+  cacheClear();
+}
+
 // --- Documents ---
 function mapAndSortDocs(snap) {
   const res = snap.docs.map(d => ({ id: d.id, ...d.data() }));
