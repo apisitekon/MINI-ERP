@@ -1,8 +1,10 @@
 // ====================================================
 // Client for the Quick Vibe Poll Local Engine (a Python service the user runs on their
 // own Windows machine, loopback only). The engine checks two things on every call:
-// the browser Origin must be on its allowlist, and POSTs need the per-run access key.
-// The key lives in sessionStorage for this tab only and is never written to Firestore.
+// the browser Origin must be on its allowlist, and POSTs need the access key.
+// The engine keeps its key between runs (until started with -NewKey), so the browser remembers
+// it too, in this browser's localStorage. It is never written to Firestore or sent anywhere
+// except the engine on this machine.
 // ====================================================
 export const ENGINE_URL = 'http://127.0.0.1:8783';
 export const ENGINE_BATCH = 200; // engine MAX_BATCH
@@ -16,13 +18,25 @@ export class EngineError extends Error {
 }
 
 export function getEngineKey() {
-  try { return sessionStorage.getItem(KEY_STORAGE) || ''; } catch (e) { return ''; }
+  for (const store of ['localStorage', 'sessionStorage']) {
+    try {
+      const key = window[store].getItem(KEY_STORAGE);
+      if (key) return key;
+    } catch (e) { /* this storage is blocked: try the next one */ }
+  }
+  return '';
 }
 export function setEngineKey(key) {
-  try {
-    if (key) sessionStorage.setItem(KEY_STORAGE, key.trim());
-    else sessionStorage.removeItem(KEY_STORAGE);
-  } catch (e) { /* storage unavailable: key is kept in the input only */ }
+  key = (key || '').trim();
+  let saved = false;
+  for (const store of ['localStorage', 'sessionStorage']) {
+    try {
+      if (key) window[store].setItem(KEY_STORAGE, key);
+      else window[store].removeItem(KEY_STORAGE);
+      saved = true;
+    } catch (e) { /* this storage is blocked */ }
+  }
+  return saved; // false: the key is kept in the input only
 }
 
 async function call(path, init = {}) {
@@ -40,7 +54,7 @@ async function call(path, init = {}) {
   let body = null;
   try { body = await res.json(); } catch (e) { /* non-JSON error page */ }
   if (res.status === 401) {
-    throw new EngineError('bad_key', 'Key ไม่ถูกต้อง — key เปลี่ยนทุกครั้งที่เปิด engine ใหม่ ให้คัดลอกจากหน้าต่าง engine อีกครั้ง');
+    throw new EngineError('bad_key', 'Key ไม่ถูกต้อง — คัดลอก key จากหน้าต่าง engine อีกครั้ง (key จะเปลี่ยนก็ต่อเมื่อเปิด engine ด้วย -NewKey หรือลบไฟล์ key)');
   }
   if (!res.ok) {
     throw new EngineError('failed', `Engine ตอบกลับผิดพลาด (HTTP ${res.status}${body?.message ? `: ${body.message}` : ''})`);
